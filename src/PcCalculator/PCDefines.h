@@ -3,6 +3,8 @@
 #include <string>
 #include <array>
 
+constexpr size_t IC_VEC_SIZE = 6;
+
 /**
  * @brief A macro used in tests to conveniently initialize PCInitList without the need for extra parentheses.
  */
@@ -14,7 +16,7 @@
 
 using PCString   = std::string;
 using PCVector   = std::vector<int>;
-using ICVector   = std::array<int, 6>;
+using ICVector   = std::array<int, IC_VEC_SIZE>;
 // using PCMatrix   = std::vector<std::vector<int>>;
 using PCInitList = std::initializer_list<int>;
 
