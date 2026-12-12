@@ -48,6 +48,7 @@ public:
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
+    const PCSet &getSet() const;
 private:
     /**
      * @brief Fills prime form and normal form of current set.

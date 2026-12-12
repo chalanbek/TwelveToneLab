@@ -27,6 +27,7 @@ void PCCalcWidget::connectSignals(){
     connect(ui->userSetInputButton,         &QPushButton::clicked, this, &PCCalcWidget::userSetInputApply);
     connect(ui->userForteNumberInputButton, &QPushButton::clicked, this, &PCCalcWidget::userForteNumberInputApply);
     connect(ui->pcsCheckboxApplyButton,     &QPushButton::clicked, this, &PCCalcWidget::userPcsCheckboxApply);
+    connect(ui->pcsCheckboxRecordButton,    &QPushButton::clicked, this, &PCCalcWidget::recordRequested);
     connect(ui->pcsCheckboxClearButton,     &QPushButton::clicked, this, &PCCalcWidget::userPcsCheckboxClear);
 
     connect(ui->setInputLineEdit,         &QLineEdit::returnPressed, this, &PCCalcWidget::userSetInputApply);

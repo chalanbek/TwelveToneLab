@@ -47,6 +47,7 @@ void PCContext::setSupSetsType(PCCalc::SetType type){
 const PCString &PCContext::getUserForteNuberInput() const {return m_userForteNumberInput;}
 const PCString &PCContext::getUserSetInput() const {return m_userSetInput;}
 const PCMatrix &PCContext::getMatrix() const{return  m_matrix;}
+const PCSet &PCContext::getSet() const{return m_set;}
 
 void PCContext::fillSetForms(){
     m_primeForm = m_set.getPrimeForm();

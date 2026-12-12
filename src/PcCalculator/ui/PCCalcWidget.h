@@ -14,6 +14,9 @@ public:
     explicit PCCalcWidget(PCContext *context, QWidget *parent = nullptr);
     ~PCCalcWidget() override;
 
+signals:
+    void recordRequested();
+
 private slots:
     void userSetInputApply();
     void userForteNumberInputApply();
