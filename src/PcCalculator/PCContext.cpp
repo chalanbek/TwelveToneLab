@@ -1,21 +1,26 @@
 #include "PCContext.h"
 
+namespace {
+PCString forteFieldText(const PCSet &set){
+    return set.size() == 0 ? PCString() : set.getForteNumber();
+}
+}
+
 void PCContext::processUserSetInput(const PCString &input){
     PCPitches pcs = PCCalc::pitchesByString(input);
-    if(m_set == pcs) return;
-    m_userSetInput = pcs.toString();
     m_set = pcs;
     m_set.adjustNumberBySet();
-    m_userForteNumberInput = m_set.getForteNumber();
+    m_userSetInput = pcs.toString();
+    m_userForteNumberInput = forteFieldText(m_set);
     recalculateContext();
 }
 
 void PCContext::processUserNumberInput(const PCString &input){
-    PCString num;
     if(!PCCalc::PCValNum(input)) return;
-    int idx = PCCalc::forteTable[input];
-    if(idx == m_set.getForteTableIdx() || idx < 0) return;
+    const int idx = PCCalc::forteTable[input];
+    if(idx < 0) return;
     m_userForteNumberInput = PCCalc::processFNumString(input);
+    if(idx == m_set.getForteTableIdx()) return;
     m_set.adjustSetByNumber(m_userForteNumberInput);
     m_userSetInput = m_set.getPrimeForm().toString();
     recalculateContext();
@@ -27,7 +32,7 @@ void PCContext::processUserCheckBoxesInput(const PCVector &input){
     for(auto it : input) m_set.addPc(it);
     m_set.adjustNumberBySet();
     m_userSetInput = m_set.getNormalForm().toString();
-    m_userForteNumberInput = m_set.getForteNumber(); 
+    m_userForteNumberInput = forteFieldText(m_set);
     recalculateContext();
 }
 

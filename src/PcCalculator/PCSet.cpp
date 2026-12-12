@@ -295,4 +295,5 @@ void PCSet::unverifie(){
 
 void PCSet::clear(){
     m_pcs.clear();
+    unverifie();
 }
