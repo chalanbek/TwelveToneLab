@@ -3,6 +3,7 @@
 #include "PCSet.h"
 #include "ForteTable.h"
 #include "PCDefines.h"
+#include "PCResult.h"
 
 /**
  * @brief A class representing the primary interfaces for user interaction with sets of pitch classes.
@@ -45,6 +46,39 @@ public:
      */
     void setSupSetsType(PCCalc::SetType type);
 
+    /**
+     * @brief Creates a result from the current set and appends it to the results list.
+     * The result is created only if the size of the current set is valid.
+     * @return Pointer to the created result, or nullptr if the set size is invalid.
+     */
+    const PCResult *addResult();
+
+    /**
+     * @brief Removes the result with the given index from the results list.
+     * @param index Index of the result.
+     */
+    void removeResult(int index);
+
+    /**
+     * @brief Moves the result from one position of the results list to another.
+     * @param from Index of the result to move.
+     * @param to Index the result should have after the move.
+     */
+    void moveResult(int from, int to);
+
+    /**
+     * @brief Sets the description of the result with the given index.
+     * @param index Index of the result.
+     * @param description New description.
+     */
+    void setResultDescription(int index, const PCString &description);
+
+    /**
+     * @brief Returns the list of recorded results.
+     * @return Results list.
+     */
+    const std::vector<PCResult> &getResults() const;
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
@@ -83,4 +117,5 @@ private:
     PCCalc::MatrixType m_matrixType {PCCalc::PCMUndefined};  /// Selected matrix type
     PCCalc::SetType m_subsetsType {PCCalc::PCstUNDEFINED};   /// Selected subset type
     PCCalc::SetType m_supsetsType {PCCalc::PCstUNDEFINED};   /// Selected supset type
+    std::vector<PCResult> m_results;                         /// Results recorded for the current document.
 };

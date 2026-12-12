@@ -70,3 +70,31 @@ void PCContext::recalculateContext(){
     fillSetForms();
     calculateMatrix();
 }
+
+const PCResult *PCContext::addResult(){
+    if(!PCCalc::checkSetSize(static_cast<int>(m_set.size()))) return nullptr;
+    m_results.emplace_back(m_set);
+    return &m_results.back();
+}
+
+void PCContext::removeResult(int index){
+    if(index < 0 || index >= static_cast<int>(m_results.size())) return;
+    m_results.erase(m_results.begin() + index);
+}
+
+void PCContext::moveResult(int from, int to){
+    const int size = static_cast<int>(m_results.size());
+    if(from < 0 || from >= size || to < 0 || to >= size || from == to) return;
+    const PCResult moved = m_results[static_cast<size_t>(from)];
+    m_results.erase(m_results.begin() + from);
+    m_results.insert(m_results.begin() + to, moved);
+}
+
+void PCContext::setResultDescription(int index, const PCString &description){
+    if(index < 0 || index >= static_cast<int>(m_results.size())) return;
+    m_results[static_cast<size_t>(index)].setDescription(description);
+}
+
+const std::vector<PCResult> &PCContext::getResults() const{
+    return m_results;
+}

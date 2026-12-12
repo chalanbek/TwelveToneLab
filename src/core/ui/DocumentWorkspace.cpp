@@ -21,8 +21,26 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
     m_resultsPanel = new ResultsPanel(ui->rightPanel);
     ui->rightLayout->addWidget(m_resultsPanel, 0);
 
+    m_descriptionEditor = new ResultDescriptionEditor(this);
+
     connect(m_calcWidget, &PCCalcWidget::recordRequested, this, [this]{
-        m_resultsPanel->addResult(m_context.getSet());
+        if(const PCResult *result = m_context.addResult())
+            m_resultsPanel->addResult(*result);
+    });
+    connect(m_resultsPanel, &ResultsPanel::deleteRequested, this, [this](int index){
+        m_context.removeResult(index);
+    });
+    connect(m_resultsPanel, &ResultsPanel::moveRequested, this, [this](int from, int to){
+        m_context.moveResult(from, to);
+    });
+    connect(m_resultsPanel, &ResultsPanel::editRequested, this, [this](int index){
+        const auto &results = m_context.getResults();
+        if(index < 0 || index >= static_cast<int>(results.size())) return;
+        m_descriptionEditor->open(index, results[static_cast<size_t>(index)].getDesription());
+    });
+    connect(m_descriptionEditor, &ResultDescriptionEditor::saved, this,
+            [this](int index, const PCString &description){
+        m_context.setResultDescription(index, description);
     });
 }
 
@@ -44,6 +62,7 @@ PCContext *DocumentWorkspace::context(){
 
 void DocumentWorkspace::resizeEvent(QResizeEvent *event){
     QWidget::resizeEvent(event);
+    if(m_descriptionEditor) m_descriptionEditor->setGeometry(rect());
     updatePanelProportions();
 }
 

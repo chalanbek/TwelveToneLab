@@ -13,12 +13,14 @@ void PCResult::changeSet(const PCSet &set){
 
 void PCResult::setDescription(const PCString &description){m_description = description;}
 
+const PCString &PCResult::getForteNumber() const {return m_forteNumberString;}
 const PCString &PCResult::getNormalForm() const {return m_normalFormString;}
 const PCString &PCResult::getPrimeForm() const {return m_primeFormString;}
 const PCString &PCResult::getVector() const {return m_vectorString;}
 const PCString &PCResult::getDesription() const {return m_description;}
 
 void PCResult::formStrings(){
+    m_forteNumberString = m_set.getForteNumber();
     m_normalFormString = m_set.getNormalForm().toString();
     m_primeFormString = m_set.getPrimeForm().toString();
     m_vectorString.clear();

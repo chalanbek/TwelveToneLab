@@ -30,6 +30,7 @@ private:
     void connectSignals();
     std::vector<int> checkedPcs() const;
     void updateTextFields();
+    void updateRecordButton();
     void populateMatrixTypes();
     void placeMatrix(const PCMatrix &matrix);
 

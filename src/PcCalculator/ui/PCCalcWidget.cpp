@@ -4,6 +4,8 @@
 #include <QCheckBox>
 #include <QGridLayout>
 #include <QLabel>
+#include <QPushButton>
+#include <QStyle>
 #include <algorithm>
 
 PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
@@ -17,6 +19,7 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
     populateMatrixTypes();
 
     connectSignals();
+    updateRecordButton();
 }
 
 PCCalcWidget::~PCCalcWidget(){
@@ -53,6 +56,17 @@ void PCCalcWidget::updateTextFields(){
     ui->setInputLineEdit->setText(QString::fromStdString(userSetInput));
     ui->forteNumberInputLineEdit->setText(QString::fromStdString(userForteNumberInput));
     placeMatrix(m_context->getMatrix());
+    updateRecordButton();
+}
+
+void PCCalcWidget::updateRecordButton(){
+    QPushButton *button = ui->pcsCheckboxRecordButton;
+    const bool valid = PCCalc::checkSetSize(static_cast<int>(m_context->getSet().size()));
+    button->setProperty("primary", valid);
+    button->setProperty("secondary", !valid);
+    button->style()->unpolish(button);
+    button->style()->polish(button);
+    button->setEnabled(valid);
 }
 
 void PCCalcWidget::userSetInputApply(){

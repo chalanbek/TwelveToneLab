@@ -6,6 +6,7 @@ class Ui_DocumentWorkspace;
 class MainLeftBlock;
 class PCCalcWidget;
 class ResultsPanel;
+class ResultDescriptionEditor;
 
 class DocumentWorkspace : public QWidget {
     Q_OBJECT
@@ -26,7 +27,8 @@ private:
     Ui_DocumentWorkspace *ui;
 
     PCContext      m_context;
-    MainLeftBlock *m_leftBlock    = nullptr;
-    PCCalcWidget  *m_calcWidget   = nullptr;
-    ResultsPanel  *m_resultsPanel = nullptr;
+    MainLeftBlock *m_leftBlock          = nullptr;
+    PCCalcWidget  *m_calcWidget         = nullptr;
+    ResultsPanel  *m_resultsPanel       = nullptr;
+    ResultDescriptionEditor *m_descriptionEditor = nullptr;
 };
