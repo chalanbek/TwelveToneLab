@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="enabled">
+   <bool>true</bool>
+  </property>
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1920</width>
+    <height>1080</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>800</width>
+    <height>600</height>
+   </size>
+  </property>
+  <property name="mouseTracking">
+   <bool>false</bool>
+  </property>
+  <property name="windowTitle">
+   <string>MainWindow</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">/* ---------- Базовая тёмная палитра ----------
+   фон окна     #14161b
+   панели       #1c1f26
+   границы      #2a2e38
+   hover        #252a33
+   текст        #e6e8ec
+   приглушённый #8b93a1
+   акцент       #6c8cff
+*/
+
+QMainWindow {
+    background-color: #14161b;
+}
+
+QWidget#centralwidget {
+    background-color: #14161b;
+}
+
+QLabel {
+    color: #e6e8ec;
+    background: transparent;
+}
+
+/* ---------- Меню и статус-бар ---------- */
+QMenuBar {
+    background-color: #14161b;
+    color: #c9ced8;
+}
+QMenuBar::item {
+    padding: 4px 10px;
+    background: transparent;
+    border-radius: 4px;
+}
+QMenuBar::item:selected {
+    background-color: #252a33;
+}
+QMenu {
+    background-color: #1c1f26;
+    color: #e6e8ec;
+    border: 1px solid #2a2e38;
+    padding: 4px;
+}
+QMenu::item {
+    padding: 6px 28px 6px 20px;
+    border-radius: 6px;
+}
+QMenu::item:selected {
+    background-color: #2a2e38;
+}
+QMenu::item:disabled {
+    color: #5b6270;
+}
+QMenu::separator {
+    height: 1px;
+    background-color: #2a2e38;
+    margin: 4px 8px;
+}
+QStatusBar {
+    background-color: #14161b;
+    color: #8b93a1;
+}
+
+/* ---------- Две панели ---------- */
+QFrame#leftPanel,
+QFrame#rightPanel {
+    background-color: #1c1f26;
+    border: 1px solid #2a2e38;
+    border-radius: 14px;
+}
+
+/* ---------- Вкладки файлов ---------- */
+QTabBar {
+    background: transparent;
+}
+QTabBar::tab {
+    background-color: transparent;
+    color: #8b93a1;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 7px 8px 7px 16px;
+    margin-right: 6px;
+    min-width: 90px;
+}
+QTabBar::tab:hover {
+    background-color: #1c1f26;
+    color: #e6e8ec;
+}
+QTabBar::tab:selected {
+    background-color: #1c1f26;
+    color: #e6e8ec;
+    border: 1px solid #2a2e38;
+}
+
+QToolButton#tabCloseButton {
+    background: transparent;
+    color: #8b93a1;
+    border: none;
+    border-radius: 6px;
+    padding: 2px 5px;
+    font-size: 9pt;
+}
+QToolButton#tabCloseButton:hover {
+    background-color: #2a2e38;
+    color: #ff7b7b;
+}
+
+/* ---------- Кнопки переключения разделов ---------- */
+QPushButton {
+    background-color: transparent;
+    color: #8b93a1;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 10pt;
+}
+QPushButton:hover {
+    background-color: #252a33;
+    color: #e6e8ec;
+}
+QPushButton:checked {
+    background-color: #6c8cff;
+    color: #0f1115;
+    font-weight: 600;
+}
+
+/* ---------- Содержимое стека ---------- */
+QStackedWidget, QStackedWidget &gt; QWidget {
+    background: transparent;
+}</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="mainLayout" stretch="0,1">
+    <property name="spacing">
+     <number>12</number>
+    </property>
+    <property name="leftMargin">
+     <number>16</number>
+    </property>
+    <property name="topMargin">
+     <number>8</number>
+    </property>
+    <property name="rightMargin">
+     <number>16</number>
+    </property>
+    <property name="bottomMargin">
+     <number>16</number>
+    </property>
+    <item>
+     <layout class="QHBoxLayout" name="tabRow">
+      <property name="spacing">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QTabBar" name="fileTabs" native="true"/>
+      </item>
+      <item>
+       <spacer name="tabSpacer">
+        <property name="orientation">
+         <enum>Qt::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+     </layout>
+    </item>
+    <!-- Две панели (leftPanel/rightPanel) вынесены в DocumentWorkspace.
+         Здесь остался стек рабочих областей: по одной на каждую открытую вкладку файла. -->
+    <item>
+     <widget class="QStackedWidget" name="workspaceStack"/>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>QTabBar</class>
+   <extends>QWidget</extends>
+   <header location="global">QTabBar</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

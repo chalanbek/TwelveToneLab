@@ -1,0 +1,148 @@
+#include "PCCalcWidget.h"
+#include "ui_PCCalcWidget.h"
+
+#include <QCheckBox>
+#include <QGridLayout>
+#include <QLabel>
+#include <algorithm>
+
+PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
+    : QWidget(parent), ui(new Ui_PCCalcWidget), m_context(context)
+{
+    ui->setupUi(this);
+
+    for (int i = 0; i < 12; ++i)
+        m_pcsCheckBoxes[i] = findChild<QCheckBox*>(QStringLiteral("pcCheck%1").arg(i));
+
+    populateMatrixTypes();
+
+    connectSignals();
+}
+
+PCCalcWidget::~PCCalcWidget(){
+    delete ui;
+}
+
+void PCCalcWidget::connectSignals(){
+    connect(ui->userSetInputButton,         &QPushButton::clicked, this, &PCCalcWidget::userSetInputApply);
+    connect(ui->userForteNumberInputButton, &QPushButton::clicked, this, &PCCalcWidget::userForteNumberInputApply);
+    connect(ui->pcsCheckboxApplyButton,     &QPushButton::clicked, this, &PCCalcWidget::userPcsCheckboxApply);
+    connect(ui->pcsCheckboxClearButton,     &QPushButton::clicked, this, &PCCalcWidget::userPcsCheckboxClear);
+
+    connect(ui->setInputLineEdit,         &QLineEdit::returnPressed, this, &PCCalcWidget::userSetInputApply);
+    connect(ui->forteNumberInputLineEdit, &QLineEdit::returnPressed, this, &PCCalcWidget::userForteNumberInputApply);
+
+    connect(ui->subsetTypeComboBox,   &QComboBox::currentIndexChanged, this, &PCCalcWidget::onSubsetTypeChanged);
+    connect(ui->supersetTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onSupersetTypeChanged);
+
+    connect(ui->matrixTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onMatrixTypeChanged);
+}
+
+std::vector<int> PCCalcWidget::checkedPcs() const{
+    std::vector<int> result;
+    for (int i = 0; i < 12; ++i)
+        if (m_pcsCheckBoxes[i]->isChecked()) result.push_back(i);
+    return result;
+}
+
+void PCCalcWidget::updateTextFields(){
+    PCString userSetInput         = m_context->getUserSetInput();
+    PCString userForteNumberInput = m_context->getUserForteNuberInput();
+
+    ui->setInputLineEdit->setText(QString::fromStdString(userSetInput));
+    ui->forteNumberInputLineEdit->setText(QString::fromStdString(userForteNumberInput));
+    placeMatrix(m_context->getMatrix());
+}
+
+void PCCalcWidget::userSetInputApply(){
+    const QString text = ui->setInputLineEdit->text();
+    m_context->processUserSetInput(text.toStdString());
+    updateTextFields();
+}
+
+void PCCalcWidget::userForteNumberInputApply(){
+    const QString text = ui->forteNumberInputLineEdit->text();
+    m_context->processUserNumberInput(text.toStdString());
+    updateTextFields();
+}
+
+void PCCalcWidget::userPcsCheckboxApply(){
+    const std::vector<int> pcs = checkedPcs();
+    m_context->processUserCheckBoxesInput(pcs);
+    updateTextFields();
+}
+
+void PCCalcWidget::userPcsCheckboxClear(){
+    for (auto *it : m_pcsCheckBoxes) it->setChecked(false);
+}
+
+void PCCalcWidget::onSubsetTypeChanged(int index){
+    const int size = index == 0 ? -1 : index + 2;
+    PCCalc::SetType type = static_cast<PCCalc::SetType>(size);
+    Q_UNUSED(type)
+}
+
+void PCCalcWidget::onSupersetTypeChanged(int index){
+    const int size = index == 0 ? -1 : index + 2;
+    PCCalc::SetType type = static_cast<PCCalc::SetType>(size);
+    Q_UNUSED(type)
+}
+
+void PCCalcWidget::onMatrixTypeChanged(int index){
+    const int value = index == 0 ? -1 : index - 1;
+    PCCalc::MatrixType type = static_cast<PCCalc::MatrixType>(value);
+    m_context->setMatrixType(type);
+    placeMatrix(m_context->getMatrix());
+}
+
+void PCCalcWidget::populateMatrixTypes(){
+    for(const char *name : PCCalc::mTypesNames)
+        ui->matrixTypeComboBox->addItem(QString::fromUtf8(name));
+}
+
+void PCCalcWidget::placeMatrix(const PCMatrix &matrix){
+    QGridLayout *grid = ui->matrixLayout;
+
+    while(QLayoutItem *item = grid->takeAt(0)){
+        delete item->widget();
+        delete item;
+    }
+    for(int i = 0; i < grid->rowCount(); ++i) grid->setRowStretch(i, 0);
+    for(int i = 0; i < grid->columnCount(); ++i) grid->setColumnStretch(i, 0);
+
+    const int n = static_cast<int>(matrix.size());
+    if(n == 0) return;
+
+    for(int i = 0; i <= n; ++i){
+        grid->setRowStretch(i, 1);
+        grid->setColumnStretch(i, 1);
+    }
+
+    const PCPitches &x = matrix.getX();
+    const PCPitches &y = matrix.getY();
+    for(int i = 1; i <= n; ++i){
+        const size_t k = static_cast<size_t>(i - 1);
+        auto *colCaption = new QLabel(k < x.size() ? QString::number(x[i - 1]) : QString(), ui->matrixFrame);
+        auto *rowCaption = new QLabel(k < y.size() ? QString::number(y[i - 1]) : QString(), ui->matrixFrame);
+        colCaption->setAlignment(Qt::AlignCenter);
+        rowCaption->setAlignment(Qt::AlignCenter);
+        colCaption->setProperty("matrixCaption", true);
+        rowCaption->setProperty("matrixCaption", true);
+        grid->addWidget(colCaption, 0, i);
+        grid->addWidget(rowCaption, i, 0);
+    }
+
+    const PCMatrixData &matrixData = matrix.getMatrixData();
+    for(int i = 0; i < n; ++i){
+        const std::vector<int> &row = matrixData[static_cast<size_t>(i)];
+        const int cols = std::min(n, static_cast<int>(row.size()));
+        for(int j = 0; j < cols; ++j){
+            auto *cell = new QLabel(QString::number(row[static_cast<size_t>(j)]), ui->matrixFrame);
+            cell->setAlignment(Qt::AlignCenter);
+            cell->setProperty("matrixCell", true);
+            cell->setProperty("matrixTop", i == 0);
+            cell->setProperty("matrixLeft", j == 0);
+            grid->addWidget(cell, i + 1, j + 1);
+        }
+    }
+}

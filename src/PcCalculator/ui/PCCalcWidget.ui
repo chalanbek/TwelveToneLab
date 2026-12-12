@@ -1,0 +1,480 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>PCCalcWidget</class>
+ <widget class="QWidget" name="PCCalcWidget">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>560</width><height>520</height></rect>
+  </property>
+  <property name="windowTitle">
+   <string>PCCalcWidget</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">/* Стили, относящиеся только к этому блоку.
+   Общая тема (цвета, кнопки) приходит от MainWindow по цепочке родителей. */
+
+QLabel#titleLabel {
+    color: #e6e8ec;
+    font-size: 13pt;
+    font-weight: 600;
+}
+QLabel[sectionTitle="true"] {
+    color: #8b93a1;
+    font-weight: 600;
+}
+QLabel[pcIndex="true"] {
+    color: #8b93a1;
+    font-size: 9pt;
+}
+
+QLineEdit, QPlainTextEdit {
+    background-color: #14161b;
+    color: #e6e8ec;
+    border: 1px solid #2a2e38;
+    border-radius: 8px;
+    padding: 8px 10px;
+    selection-background-color: #6c8cff;
+    selection-color: #0f1115;
+}
+QLineEdit:focus, QPlainTextEdit:focus {
+    border: 1px solid #6c8cff;
+}
+
+/* Основная (акцентная) кнопка: свойство primary=true */
+QPushButton[primary="true"] {
+    background-color: #6c8cff;
+    color: #0f1115;
+    font-weight: 600;
+}
+QPushButton[primary="true"]:hover {
+    background-color: #839eff;
+}
+/* Второстепенная кнопка: свойство secondary=true */
+QPushButton[secondary="true"] {
+    border: 1px solid #2a2e38;
+}
+
+/* Область матрицы: рамка в стиле остальных полей */
+QFrame#matrixFrame {
+    background-color: #14161b;
+    border: 1px solid #2a2e38;
+    border-radius: 8px;
+}
+
+/* Линии сетки матрицы: рисуются только у существующих ячеек.
+   У каждой ячейки правая и нижняя границы, у первой строки добавляется верхняя, у первого столбца левая. */
+/* Подписи строк и столбцов матрицы: приглушённым цветом, без линий сетки. */
+QLabel[matrixCaption="true"] {
+    color: #8b93a1;
+    font-weight: 600;
+}
+
+QLabel[matrixCell="true"] {
+    border-right: 1px solid #2a2e38;
+    border-bottom: 1px solid #2a2e38;
+}
+QLabel[matrixCell="true"][matrixTop="true"] {
+    border-top: 1px solid #2a2e38;
+}
+QLabel[matrixCell="true"][matrixLeft="true"] {
+    border-left: 1px solid #2a2e38;
+}
+
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
+    border: 1px solid #2a2e38;
+    border-radius: 5px;
+    background-color: #14161b;
+}
+QCheckBox::indicator:hover {
+    border: 1px solid #6c8cff;
+}
+QCheckBox::indicator:checked {
+    background-color: #6c8cff;
+    border: 1px solid #6c8cff;
+}
+
+QComboBox {
+    background-color: #14161b;
+    color: #e6e8ec;
+    border: 1px solid #2a2e38;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+QComboBox:hover, QComboBox:focus {
+    border: 1px solid #6c8cff;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 22px;
+}
+QComboBox QAbstractItemView {
+    background-color: #1c1f26;
+    color: #e6e8ec;
+    border: 1px solid #2a2e38;
+    selection-background-color: #2a2e38;
+    selection-color: #e6e8ec;
+    outline: 0;
+}</string>
+  </property>
+  <layout class="QVBoxLayout" name="rootLayout">
+   <property name="spacing"><number>12</number></property>
+   <property name="leftMargin"><number>0</number></property>
+   <property name="topMargin"><number>0</number></property>
+   <property name="rightMargin"><number>0</number></property>
+   <property name="bottomMargin"><number>0</number></property>
+   <item>
+    <widget class="QLabel" name="titleLabel">
+     <property name="text"><string>PC-калькулятор</string></property>
+    </widget>
+   </item>
+
+   <!-- Две строки ввода в одной сетке: поля ввода в одной колонке => одинаковая ширина -->
+   <item>
+    <layout class="QGridLayout" name="inputGrid" columnstretch="0,1,0">
+     <property name="horizontalSpacing"><number>8</number></property>
+     <property name="verticalSpacing"><number>8</number></property>
+     <item row="0" column="0">
+      <widget class="QLabel" name="rowLabel">
+       <property name="text"><string>Ряд:</string></property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <!-- Переименовано: inputEdit -> setInputLineEdit -->
+      <widget class="QLineEdit" name="setInputLineEdit"/>
+     </item>
+     <item row="0" column="2">
+      <!-- Переименовано: calcButton -> userSetInputButton -->
+      <widget class="QPushButton" name="userSetInputButton">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string>применить</string></property>
+         <property name="primary" stdset="0"><bool>true</bool></property>
+        </widget>
+     </item>
+     <item row="1" column="0">
+      <widget class="QLabel" name="fortLabel">
+       <property name="text"><string>Номер форта:</string></property>
+      </widget>
+     </item>
+     <item row="1" column="1">
+      <!-- Переименовано: fortEdit -> forteNumberInputLineEdit -->
+      <widget class="QLineEdit" name="forteNumberInputLineEdit"/>
+     </item>
+     <item row="1" column="2">
+      <!-- Переименовано: fortApplyButton -> userForteNumberInputButton -->
+      <widget class="QPushButton" name="userForteNumberInputButton">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string>применить</string></property>
+         <property name="primary" stdset="0"><bool>true</bool></property>
+        </widget>
+     </item>
+    </layout>
+   </item>
+
+   <!-- 12 чекбоксов + кнопки -->
+   <item>
+    <layout class="QHBoxLayout" name="checksRow">
+     <property name="spacing"><number>12</number></property>
+     <item>
+      <layout class="QGridLayout" name="checksGrid">
+       <property name="horizontalSpacing"><number>6</number></property>
+       <property name="verticalSpacing"><number>4</number></property>
+       <item row="0" column="0">
+        <widget class="QLabel" name="pcLabel0">
+         <property name="text"><string>0</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="1">
+        <widget class="QLabel" name="pcLabel1">
+         <property name="text"><string>1</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="2">
+        <widget class="QLabel" name="pcLabel2">
+         <property name="text"><string>2</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="3">
+        <widget class="QLabel" name="pcLabel3">
+         <property name="text"><string>3</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="4">
+        <widget class="QLabel" name="pcLabel4">
+         <property name="text"><string>4</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="5">
+        <widget class="QLabel" name="pcLabel5">
+         <property name="text"><string>5</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="6">
+        <widget class="QLabel" name="pcLabel6">
+         <property name="text"><string>6</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="7">
+        <widget class="QLabel" name="pcLabel7">
+         <property name="text"><string>7</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="8">
+        <widget class="QLabel" name="pcLabel8">
+         <property name="text"><string>8</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="9">
+        <widget class="QLabel" name="pcLabel9">
+         <property name="text"><string>9</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="10">
+        <widget class="QLabel" name="pcLabel10">
+         <property name="text"><string>10</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="0" column="11">
+        <widget class="QLabel" name="pcLabel11">
+         <property name="text"><string>11</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="pcIndex" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item row="1" column="0" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck0">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="1" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck1">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="2" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck2">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="3" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck3">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="4" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck4">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="5" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck5">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="6" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck6">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="7" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck7">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="8" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck8">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="9" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck9">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="10" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck10">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+       <item row="1" column="11" alignment="Qt::AlignHCenter">
+        <widget class="QCheckBox" name="pcCheck11">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string/></property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <layout class="QVBoxLayout" name="checksButtons">
+       <property name="spacing"><number>6</number></property>
+       <item>
+        <!-- Переименовано: checksApplyButton -> pcsCheckboxApplyButton -->
+        <widget class="QPushButton" name="pcsCheckboxApplyButton">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string>применить</string></property>
+         <property name="primary" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <!-- Переименовано: checksClearButton -> pcsCheckboxClearButton -->
+        <widget class="QPushButton" name="pcsCheckboxClearButton">
+         <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+         <property name="text"><string>очистить</string></property>
+         <property name="secondary" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <spacer name="checksSpacer">
+       <property name="orientation"><enum>Qt::Horizontal</enum></property>
+       <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+
+   <!-- Подмножества | Надмножества -->
+   <item>
+    <!-- Изменено: QHBoxLayout из двух колонок заменён на сетку, чтобы subsetView и supersetView
+         лежали в одной строке (row 2) и всегда имели одинаковую высоту.
+         Если содержимое не помещается, у полей автоматически появляется полоса прокрутки. -->
+    <layout class="QGridLayout" name="setsGrid" rowstretch="0,0,1,0,1" columnstretch="1,1">
+     <property name="horizontalSpacing"><number>12</number></property>
+     <property name="verticalSpacing"><number>8</number></property>
+     <item row="0" column="0">
+        <widget class="QLabel" name="subsetsLabel">
+         <property name="text"><string>Подмножества</string></property>
+         <property name="sectionTitle" stdset="0"><bool>true</bool></property>
+        </widget>
+     </item>
+     <item row="0" column="1">
+        <widget class="QLabel" name="supersetsLabel">
+         <property name="text"><string>Надмножества</string></property>
+         <property name="sectionTitle" stdset="0"><bool>true</bool></property>
+        </widget>
+     </item>
+     <item row="1" column="0">
+        <!-- Переименовано: subsetCombo -> subsetTypeComboBox -->
+        <widget class="QComboBox" name="subsetTypeComboBox">
+        <item><property name="text"><string>Размер</string></property></item>
+        <item><property name="text"><string>Трихорд</string></property></item>
+        <item><property name="text"><string>Тетрахорд</string></property></item>
+        <item><property name="text"><string>Пентахорд</string></property></item>
+        <item><property name="text"><string>Гексахорд</string></property></item>
+        <item><property name="text"><string>Гептахорд</string></property></item>
+        <item><property name="text"><string>Октахорд</string></property></item>
+        <item><property name="text"><string>Нонахорд</string></property></item>
+        </widget>
+     </item>
+     <item row="1" column="1">
+        <!-- Переименовано: supersetCombo -> supersetTypeComboBox -->
+        <widget class="QComboBox" name="supersetTypeComboBox">
+        <item><property name="text"><string>Размер</string></property></item>
+        <item><property name="text"><string>Трихорд</string></property></item>
+        <item><property name="text"><string>Тетрахорд</string></property></item>
+        <item><property name="text"><string>Пентахорд</string></property></item>
+        <item><property name="text"><string>Гексахорд</string></property></item>
+        <item><property name="text"><string>Гептахорд</string></property></item>
+        <item><property name="text"><string>Октахорд</string></property></item>
+        <item><property name="text"><string>Нонахорд</string></property></item>
+        </widget>
+     </item>
+     <item row="2" column="0">
+        <widget class="QPlainTextEdit" name="subsetView">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize"><size><width>0</width><height>80</height></size></property>
+         <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarAsNeeded</enum></property>
+         <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAsNeeded</enum></property>
+         <property name="readOnly"><bool>true</bool></property>
+         <property name="placeholderText"><string>Подмножества появятся здесь</string></property>
+        </widget>
+     </item>
+     <item row="2" column="1">
+        <widget class="QPlainTextEdit" name="supersetView">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize"><size><width>0</width><height>80</height></size></property>
+         <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarAsNeeded</enum></property>
+         <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAsNeeded</enum></property>
+         <property name="readOnly"><bool>true</bool></property>
+         <property name="placeholderText"><string>Надмножества появятся здесь</string></property>
+        </widget>
+     </item>
+     <item row="3" column="0">
+        <!-- Добавлено: выбор типа матрицы. Названия заполняются в коде из PCCalc::mTypesNames. -->
+        <widget class="QComboBox" name="matrixTypeComboBox">
+         <property name="sizeAdjustPolicy"><enum>QComboBox::AdjustToMinimumContentsLengthWithIcon</enum></property>
+         <property name="minimumContentsLength"><number>12</number></property>
+        </widget>
+     </item>
+     <item row="4" column="0">
+        <!-- Добавлено: область матрицы фиксированного размера.
+             Ячейки (n+1)x(n+1) размещаются в matrixLayout кодом (PCCalcWidget::placeMatrix). -->
+        <widget class="QFrame" name="matrixFrame">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize"><size><width>200</width><height>200</height></size></property>
+         <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+         <layout class="QGridLayout" name="matrixLayout">
+          <property name="leftMargin"><number>8</number></property>
+          <property name="topMargin"><number>8</number></property>
+          <property name="rightMargin"><number>8</number></property>
+          <property name="bottomMargin"><number>8</number></property>
+          <property name="spacing"><number>0</number></property>
+         </layout>
+        </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

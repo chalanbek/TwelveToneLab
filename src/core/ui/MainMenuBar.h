@@ -1,0 +1,38 @@
+#pragma once
+
+#include <QMenuBar>
+
+class QAction;
+class QMenu;
+
+class MainMenuBar : public QMenuBar {
+    Q_OBJECT
+public:
+    explicit MainMenuBar(QWidget *parent = nullptr);
+
+public slots:
+    void setSaveEnabled(bool enabled);
+
+signals:
+    void newRequested();
+    void openRequested();
+    void saveRequested();
+    void saveAsRequested();
+    void exportRequested();
+    void closeTabRequested();
+    void settingsRequested();
+    void exitRequested();
+
+private:
+    void buildFileMenu();
+    void buildEditMenu();
+    void buildViewMenu();
+    void buildHelpMenu();
+    
+    QAction *makeAction(QMenu *menu,
+                        const QString &text,
+                        const QKeySequence &shortcut,
+                        void (MainMenuBar::*signal)());
+
+    QAction *m_saveAction = nullptr;
+};

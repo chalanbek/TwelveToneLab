@@ -1,0 +1,71 @@
+#include "PCContext.h"
+
+void PCContext::processUserSetInput(const PCString &input){
+    PCPitches pcs = PCCalc::pitchesByString(input);
+    if(m_set == pcs) return;
+    m_userSetInput = pcs.toString();
+    m_set = pcs;
+    m_set.adjustNumberBySet();
+    m_userForteNumberInput = m_set.getForteNumber();
+    recalculateContext();
+}
+
+void PCContext::processUserNumberInput(const PCString &input){
+    PCString num;
+    if(!PCCalc::PCValNum(input)) return;
+    int idx = PCCalc::forteTable[input];
+    if(idx == m_set.getForteTableIdx() || idx < 0) return;
+    m_userForteNumberInput = PCCalc::processFNumString(input);
+    m_set.adjustSetByNumber(m_userForteNumberInput);
+    m_userSetInput = m_set.getPrimeForm().toString();
+    recalculateContext();
+}
+
+void PCContext::processUserCheckBoxesInput(const PCVector &input){
+    clear();
+    m_set.clear();
+    for(auto it : input) m_set.addPc(it);
+    m_set.adjustNumberBySet();
+    m_userSetInput = m_set.getNormalForm().toString();
+    m_userForteNumberInput = m_set.getForteNumber(); 
+    recalculateContext();
+}
+
+void PCContext::setMatrixType(PCCalc::MatrixType type){
+    m_matrixType = type;
+    calculateMatrix();
+}
+
+void PCContext::setSubSetsType(PCCalc::SetType type){
+    m_subsetsType = type;
+}
+
+void PCContext::setSupSetsType(PCCalc::SetType type){
+    m_supsetsType = type;
+}
+
+const PCString &PCContext::getUserForteNuberInput() const {return m_userForteNumberInput;}
+const PCString &PCContext::getUserSetInput() const {return m_userSetInput;}
+const PCMatrix &PCContext::getMatrix() const{return  m_matrix;}
+
+void PCContext::fillSetForms(){
+    m_primeForm = m_set.getPrimeForm();
+    m_normalForm = m_set.getNormalForm();
+}
+
+void PCContext::calculateMatrix(){
+    m_matrix = m_set.calculateMatrix(m_matrixType);
+}
+
+void PCContext::clear(){
+    m_primeForm.clear();
+    m_normalForm.clear();
+    m_matrix.clear();
+    m_userSetInput.clear();
+    m_userForteNumberInput.clear();
+}
+
+void PCContext::recalculateContext(){
+    fillSetForms();
+    calculateMatrix();
+}

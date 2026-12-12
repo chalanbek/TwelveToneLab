@@ -1,0 +1,9 @@
+.cache
+_deps
+.vscode
+bin
+build
+cmake
+lib
+third_party
+*.user

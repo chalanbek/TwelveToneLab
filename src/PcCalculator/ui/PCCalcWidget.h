@@ -1,0 +1,36 @@
+#pragma once
+#include <QWidget>
+#include <array>
+#include <vector>
+#include "../PCDefines.h"
+#include "../PCContext.h"
+
+class Ui_PCCalcWidget;
+class QCheckBox;
+
+class PCCalcWidget : public QWidget {
+    Q_OBJECT
+public:
+    explicit PCCalcWidget(PCContext *context, QWidget *parent = nullptr);
+    ~PCCalcWidget() override;
+
+private slots:
+    void userSetInputApply();
+    void userForteNumberInputApply();
+    void userPcsCheckboxApply();
+    void userPcsCheckboxClear();
+    void onSubsetTypeChanged(int index);
+    void onSupersetTypeChanged(int index);
+    void onMatrixTypeChanged(int index);
+
+private:
+    void connectSignals();
+    std::vector<int> checkedPcs() const;
+    void updateTextFields();
+    void populateMatrixTypes();
+    void placeMatrix(const PCMatrix &matrix);
+
+    Ui_PCCalcWidget *ui;
+    std::array<QCheckBox*, 12> m_pcsCheckBoxes{};
+    PCContext *m_context {nullptr};
+};
