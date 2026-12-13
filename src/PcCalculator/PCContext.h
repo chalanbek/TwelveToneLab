@@ -133,6 +133,11 @@ public:
     void transpose(int n);
 
     /**
+     * @brief Inverts the current set (maps every pitch class to its negative modulo 12) and updates the context.
+     */
+    void invert();
+
+    /**
      * @brief Returns the normal form of the current set.
      * @return Normal form of the current set.
      */

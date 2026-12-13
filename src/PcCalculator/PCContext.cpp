@@ -89,6 +89,11 @@ void PCContext::transpose(int n){
     syncWithSet();
 }
 
+void PCContext::invert(){
+    m_set.TI();
+    syncWithSet();
+}
+
 void PCContext::syncWithSet(){
     m_set.adjustNumberBySet();
     m_userSetInput = m_set.getNormalForm().toString();

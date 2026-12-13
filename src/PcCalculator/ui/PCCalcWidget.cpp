@@ -4,6 +4,7 @@
 
 #include <QCheckBox>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -18,12 +19,31 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
     for (int i = 0; i < 12; ++i)
         m_pcsCheckBoxes[i] = findChild<QCheckBox*>(QStringLiteral("pcCheck%1").arg(i));
 
+    auto *invertButton = new QPushButton(tr("инвертировать"), this);
+    invertButton->setProperty("secondary", true);
+    invertButton->setCursor(Qt::PointingHandCursor);
+
+    QPushButton *clearButton = ui->pcsCheckboxClearButton;
+    ui->checksButtons->removeWidget(clearButton);
+    auto *clearInvertRow = new QHBoxLayout;
+    clearInvertRow->setSpacing(6);
+    clearInvertRow->addWidget(clearButton);
+    clearInvertRow->addWidget(invertButton);
+    ui->checksButtons->addLayout(clearInvertRow);
+
     m_clockWidget = new PCClockWidget(this);
     ui->setsGrid->addWidget(m_clockWidget, 3, 1, 2, 1);
 
     populateMatrixTypes();
 
     connectSignals();
+
+    connect(invertButton, &QPushButton::clicked, this, [this]{
+        m_context->invert();
+        syncCheckBoxes();
+        updateTextFields();
+    });
+
     updateRecordButton();
 }
 
@@ -46,7 +66,7 @@ void PCCalcWidget::connectSignals(){
 
     connect(ui->matrixTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onMatrixTypeChanged);
 
-    connect(m_clockWidget, &PCClockWidget::pcClicked,      this, &PCCalcWidget::onClockPcClicked);
+    connect(m_clockWidget, &PCClockWidget::pcClicked,       this, &PCCalcWidget::onClockPcClicked);
     connect(m_clockWidget, &PCClockWidget::rotateRequested, this, &PCCalcWidget::rotateSet);
 }
 
