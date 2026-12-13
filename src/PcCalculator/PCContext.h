@@ -127,6 +127,12 @@ public:
     void removePc(int pc);
 
     /**
+     * @brief Transposes the current set by the given number of semitones and updates the context.
+     * @param n Transposition value in semitones.
+     */
+    void transpose(int n);
+
+    /**
      * @brief Returns the normal form of the current set.
      * @return Normal form of the current set.
      */

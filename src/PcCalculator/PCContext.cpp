@@ -84,6 +84,11 @@ void PCContext::removePc(int pc){
     syncWithSet();
 }
 
+void PCContext::transpose(int n){
+    m_set.Tn(n);
+    syncWithSet();
+}
+
 void PCContext::syncWithSet(){
     m_set.adjustNumberBySet();
     m_userSetInput = m_set.getNormalForm().toString();

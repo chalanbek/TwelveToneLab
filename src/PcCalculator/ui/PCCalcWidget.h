@@ -31,6 +31,8 @@ private slots:
 private:
     void connectSignals();
     std::vector<int> checkedPcs() const;
+    void syncCheckBoxes();
+    void rotateSet(int semitones);
     void updateTextFields();
     void updateRecordButton();
     void updateRelatedSets();

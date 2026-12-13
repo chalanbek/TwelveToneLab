@@ -46,7 +46,8 @@ void PCCalcWidget::connectSignals(){
 
     connect(ui->matrixTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onMatrixTypeChanged);
 
-    connect(m_clockWidget, &PCClockWidget::pcClicked, this, &PCCalcWidget::onClockPcClicked);
+    connect(m_clockWidget, &PCClockWidget::pcClicked,      this, &PCCalcWidget::onClockPcClicked);
+    connect(m_clockWidget, &PCClockWidget::rotateRequested, this, &PCCalcWidget::rotateSet);
 }
 
 std::vector<int> PCCalcWidget::checkedPcs() const{
@@ -54,6 +55,17 @@ std::vector<int> PCCalcWidget::checkedPcs() const{
     for (int i = 0; i < 12; ++i)
         if (m_pcsCheckBoxes[i]->isChecked()) result.push_back(i);
     return result;
+}
+
+void PCCalcWidget::syncCheckBoxes(){
+    for(int k = 0; k < 12; ++k)
+        m_pcsCheckBoxes[k]->setChecked(m_context->contains(k));
+}
+
+void PCCalcWidget::rotateSet(int semitones){
+    m_context->transpose(semitones);
+    syncCheckBoxes();
+    updateTextFields();
 }
 
 void PCCalcWidget::updateTextFields(){
@@ -130,8 +142,7 @@ void PCCalcWidget::onClockPcClicked(int pc){
     if(m_context->contains(pc)) m_context->removePc(pc);
     else m_context->addPc(pc);
 
-    for(int k = 0; k < 12; ++k)
-        m_pcsCheckBoxes[k]->setChecked(m_context->contains(k));
+    syncCheckBoxes();
     updateTextFields();
 }
 
