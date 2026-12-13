@@ -9,7 +9,13 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QStyle>
+#include <QVBoxLayout>
 #include <algorithm>
+
+namespace {
+constexpr int kTransposeButtonSize = 28;
+constexpr int kTransposeSpacing    = 4;
+}
 
 PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
     : QWidget(parent), ui(new Ui_PCCalcWidget), m_context(context)
@@ -31,6 +37,21 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
     clearInvertRow->addWidget(invertButton);
     ui->checksButtons->addLayout(clearInvertRow);
 
+    auto *transposeColumn = new QVBoxLayout;
+    transposeColumn->setContentsMargins(0, 0, 0, 0);
+    transposeColumn->setSpacing(kTransposeSpacing);
+
+    auto *transposeUpButton   = new QPushButton(QString::fromUtf8("▲"), this);
+    auto *transposeDownButton = new QPushButton(QString::fromUtf8("▼"), this);
+    for(QPushButton *button : {transposeUpButton, transposeDownButton}){
+        button->setProperty("secondary", true);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFixedSize(kTransposeButtonSize, kTransposeButtonSize);
+        button->setStyleSheet(QStringLiteral("padding: 0px; font-size: 8pt;"));
+        transposeColumn->addWidget(button);
+    }
+    ui->inputGrid->addLayout(transposeColumn, 0, 3, 2, 1);
+
     m_clockWidget = new PCClockWidget(this);
     ui->setsGrid->addWidget(m_clockWidget, 3, 1, 2, 1);
 
@@ -43,6 +64,9 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
         syncCheckBoxes();
         updateTextFields();
     });
+
+    connect(transposeUpButton,   &QPushButton::clicked, this, [this]{ rotateSet(1); });
+    connect(transposeDownButton, &QPushButton::clicked, this, [this]{ rotateSet(-1); });
 
     updateRecordButton();
 }
