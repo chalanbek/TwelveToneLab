@@ -194,10 +194,10 @@ std::vector<PCSet> PCSet::supSets(size_t n)const{
     for (size_t i = 0; i < need; ++i) mask[i] = true;
 
     do {
-        PCSet superset = *this;
+        PCSet supset = *this;
         for (size_t i = 0; i < left.size(); ++i)
-            if (mask[i]) superset.addPc(left.m_pcs[i]);
-        result.push_back(superset);
+            if (mask[i]) supset.addPc(left.m_pcs[i]);
+        result.push_back(supset);
     } while (std::prev_permutation(mask.begin(), mask.end()));
 
     return result;

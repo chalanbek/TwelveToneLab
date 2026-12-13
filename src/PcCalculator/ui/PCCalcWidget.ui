@@ -376,7 +376,7 @@ QComboBox QAbstractItemView {
 
    <!-- Подмножества | Надмножества -->
    <item>
-    <!-- Изменено: QHBoxLayout из двух колонок заменён на сетку, чтобы subsetView и supersetView
+    <!-- Изменено: QHBoxLayout из двух колонок заменён на сетку, чтобы subsetView и supsetView
          лежали в одной строке (row 2) и всегда имели одинаковую высоту.
          Если содержимое не помещается, у полей автоматически появляется полоса прокрутки. -->
     <layout class="QGridLayout" name="setsGrid" rowstretch="0,0,1,0,1" columnstretch="1,1">
@@ -389,7 +389,7 @@ QComboBox QAbstractItemView {
         </widget>
      </item>
      <item row="0" column="1">
-        <widget class="QLabel" name="supersetsLabel">
+        <widget class="QLabel" name="supsetsLabel">
          <property name="text"><string>Надмножества</string></property>
          <property name="sectionTitle" stdset="0"><bool>true</bool></property>
         </widget>
@@ -408,8 +408,8 @@ QComboBox QAbstractItemView {
         </widget>
      </item>
      <item row="1" column="1">
-        <!-- Переименовано: supersetCombo -> supersetTypeComboBox -->
-        <widget class="QComboBox" name="supersetTypeComboBox">
+        <!-- Переименовано: supsetCombo -> supsetTypeComboBox -->
+        <widget class="QComboBox" name="supsetTypeComboBox">
         <item><property name="text"><string>Размер</string></property></item>
         <item><property name="text"><string>Трихорд</string></property></item>
         <item><property name="text"><string>Тетрахорд</string></property></item>
@@ -436,7 +436,7 @@ QComboBox QAbstractItemView {
         </widget>
      </item>
      <item row="2" column="1">
-        <widget class="QPlainTextEdit" name="supersetView">
+        <widget class="QPlainTextEdit" name="supsetView">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
            <horstretch>0</horstretch>

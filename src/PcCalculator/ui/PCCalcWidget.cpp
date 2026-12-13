@@ -4,6 +4,7 @@
 #include <QCheckBox>
 #include <QGridLayout>
 #include <QLabel>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QStyle>
 #include <algorithm>
@@ -36,8 +37,8 @@ void PCCalcWidget::connectSignals(){
     connect(ui->setInputLineEdit,         &QLineEdit::returnPressed, this, &PCCalcWidget::userSetInputApply);
     connect(ui->forteNumberInputLineEdit, &QLineEdit::returnPressed, this, &PCCalcWidget::userForteNumberInputApply);
 
-    connect(ui->subsetTypeComboBox,   &QComboBox::currentIndexChanged, this, &PCCalcWidget::onSubsetTypeChanged);
-    connect(ui->supersetTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onSupersetTypeChanged);
+    connect(ui->subsetTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onSubsetTypeChanged);
+    connect(ui->supsetTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onSupsetTypeChanged);
 
     connect(ui->matrixTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onMatrixTypeChanged);
 }
@@ -56,6 +57,7 @@ void PCCalcWidget::updateTextFields(){
     ui->setInputLineEdit->setText(QString::fromStdString(userSetInput));
     ui->forteNumberInputLineEdit->setText(QString::fromStdString(userForteNumberInput));
     placeMatrix(m_context->getMatrix());
+    updateRelatedSets();
     updateRecordButton();
 }
 
@@ -67,6 +69,11 @@ void PCCalcWidget::updateRecordButton(){
     button->style()->unpolish(button);
     button->style()->polish(button);
     button->setEnabled(valid);
+}
+
+void PCCalcWidget::updateRelatedSets(){
+    ui->subsetView->setPlainText(QString::fromStdString(m_context->getSubSetsText()));
+    ui->supsetView->setPlainText(QString::fromStdString(m_context->getSupSetsText()));
 }
 
 void PCCalcWidget::userSetInputApply(){
@@ -94,13 +101,15 @@ void PCCalcWidget::userPcsCheckboxClear(){
 void PCCalcWidget::onSubsetTypeChanged(int index){
     const int size = index == 0 ? -1 : index + 2;
     PCCalc::SetType type = static_cast<PCCalc::SetType>(size);
-    Q_UNUSED(type)
+    m_context->setSubSetsType(type);
+    updateRelatedSets();
 }
 
-void PCCalcWidget::onSupersetTypeChanged(int index){
+void PCCalcWidget::onSupsetTypeChanged(int index){
     const int size = index == 0 ? -1 : index + 2;
     PCCalc::SetType type = static_cast<PCCalc::SetType>(size);
-    Q_UNUSED(type)
+    m_context->setSupSetsType(type);
+    updateRelatedSets();
 }
 
 void PCCalcWidget::onMatrixTypeChanged(int index){

@@ -23,7 +23,7 @@ private slots:
     void userPcsCheckboxApply();
     void userPcsCheckboxClear();
     void onSubsetTypeChanged(int index);
-    void onSupersetTypeChanged(int index);
+    void onSupsetTypeChanged(int index);
     void onMatrixTypeChanged(int index);
 
 private:
@@ -31,6 +31,7 @@ private:
     std::vector<int> checkedPcs() const;
     void updateTextFields();
     void updateRecordButton();
+    void updateRelatedSets();
     void populateMatrixTypes();
     void placeMatrix(const PCMatrix &matrix);
 

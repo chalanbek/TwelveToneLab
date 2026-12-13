@@ -35,13 +35,13 @@ public:
     void setMatrixType(PCCalc::MatrixType type);
 
     /**
-     * @brief Changes the subsets type and recalculates it.
+     * @brief Changes the subsets type and recalculates the subsets of the current set.
      * @param type new subsets type.
      */
     void setSubSetsType(PCCalc::SetType type);
 
     /**
-     * @brief Changes the supsets type and recalculates it.
+     * @brief Changes the supsets type and recalculates the supsets of the current set.
      * @param type new supsets type.
      */
     void setSupSetsType(PCCalc::SetType type);
@@ -79,6 +79,32 @@ public:
      */
     const std::vector<PCResult> &getResults() const;
 
+    /**
+     * @brief Returns the subsets of the current set of the selected type.
+     * The list is empty if the type is not selected or does not fit the current set.
+     * @return Subsets list.
+     */
+    const std::vector<PCSet> &getSubSets() const;
+
+    /**
+     * @brief Returns the supsets of the current set of the selected type.
+     * The list is empty if the type is not selected or does not fit the current set.
+     * @return Supsets list.
+     */
+    const std::vector<PCSet> &getSupSets() const;
+
+    /**
+     * @brief Returns the text for the subsets field: normal forms of the subsets, each on a new line, or an error message if the selected type does not fit the current set.
+     * @return Subsets text.
+     */
+    const PCString &getSubSetsText() const;
+
+    /**
+     * @brief Returns the text for the supsets field: normal forms of the supsets, each on a new line, or an error message if the selected type does not fit the current set.
+     * @return Supsets text.
+     */
+    const PCString &getSupSetsText() const;
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
@@ -94,7 +120,7 @@ private:
     void calculateMatrix();
 
     /**
-     * @brief Calculates subsets 
+     * @brief Calculates subsets and supsets of the current set according to the selected types and forms their texts.
      */
     void calculateRelatedSets();
 
@@ -104,7 +130,7 @@ private:
     void clear();
 
     /**
-     * @brief Recalculates the set forms and the matrix when the set is changed.
+     * @brief Recalculates the set forms, the matrix and the related sets when the set is changed.
      */
     void recalculateContext();
     
@@ -117,5 +143,9 @@ private:
     PCCalc::MatrixType m_matrixType {PCCalc::PCMUndefined};  /// Selected matrix type
     PCCalc::SetType m_subsetsType {PCCalc::PCstUNDEFINED};   /// Selected subset type
     PCCalc::SetType m_supsetsType {PCCalc::PCstUNDEFINED};   /// Selected supset type
+    std::vector<PCSet> m_subsets;                            /// Subsets of the current set of the selected type
+    std::vector<PCSet> m_supsets;                            /// Supsets of the current set of the selected type
+    PCString m_subsetsText;                                  /// Text displayed in the subsets field
+    PCString m_supsetsText;                                  /// Text displayed in the supsets field
     std::vector<PCResult> m_results;                         /// Results recorded for the current document.
 };

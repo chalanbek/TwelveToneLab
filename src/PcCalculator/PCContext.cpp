@@ -1,8 +1,20 @@
 #include "PCContext.h"
 
 namespace {
+constexpr const char *kSubsetSizeError = "Подмножество должно быть меньше текущего множества";
+constexpr const char *kSupsetSizeError = "Надмножество должно быть больше текущего множества";
+
 PCString forteFieldText(const PCSet &set){
     return set.size() == 0 ? PCString() : set.getForteNumber();
+}
+
+PCString setsToText(const std::vector<PCSet> &sets){
+    PCString result;
+    for(size_t i = 0; i < sets.size(); ++i){
+        if(i != 0) result += '\n';
+        result += sets[i].getNormalForm().toString();
+    }
+    return result;
 }
 }
 
@@ -43,16 +55,22 @@ void PCContext::setMatrixType(PCCalc::MatrixType type){
 
 void PCContext::setSubSetsType(PCCalc::SetType type){
     m_subsetsType = type;
+    calculateRelatedSets();
 }
 
 void PCContext::setSupSetsType(PCCalc::SetType type){
     m_supsetsType = type;
+    calculateRelatedSets();
 }
 
 const PCString &PCContext::getUserForteNuberInput() const {return m_userForteNumberInput;}
 const PCString &PCContext::getUserSetInput() const {return m_userSetInput;}
 const PCMatrix &PCContext::getMatrix() const{return  m_matrix;}
 const PCSet &PCContext::getSet() const{return m_set;}
+const std::vector<PCSet> &PCContext::getSubSets() const{return m_subsets;}
+const std::vector<PCSet> &PCContext::getSupSets() const{return m_supsets;}
+const PCString &PCContext::getSubSetsText() const{return m_subsetsText;}
+const PCString &PCContext::getSupSetsText() const{return m_supsetsText;}
 
 void PCContext::fillSetForms(){
     m_primeForm = m_set.getPrimeForm();
@@ -61,6 +79,34 @@ void PCContext::fillSetForms(){
 
 void PCContext::calculateMatrix(){
     m_matrix = m_set.calculateMatrix(m_matrixType);
+}
+
+void PCContext::calculateRelatedSets(){
+    m_subsets.clear();
+    m_supsets.clear();
+    m_subsetsText.clear();
+    m_supsetsText.clear();
+
+    const int size = static_cast<int>(m_set.size());
+    if(size == 0) return;
+
+    if(m_subsetsType != PCCalc::PCstUNDEFINED){
+        const int n = static_cast<int>(m_subsetsType);
+        if(n > size) m_subsetsText = kSubsetSizeError;
+        else{
+            m_subsets = m_set.subSets(static_cast<size_t>(n));
+            m_subsetsText = setsToText(m_subsets);
+        }
+    }
+
+    if(m_supsetsType != PCCalc::PCstUNDEFINED){
+        const int n = static_cast<int>(m_supsetsType);
+        if(n < size) m_supsetsText = kSupsetSizeError;
+        else{
+            m_supsets = m_set.supSets(static_cast<size_t>(n));
+            m_supsetsText = setsToText(m_supsets);
+        }
+    }
 }
 
 void PCContext::clear(){
@@ -74,6 +120,7 @@ void PCContext::clear(){
 void PCContext::recalculateContext(){
     fillSetForms();
     calculateMatrix();
+    calculateRelatedSets();
 }
 
 const PCResult *PCContext::addResult(){
