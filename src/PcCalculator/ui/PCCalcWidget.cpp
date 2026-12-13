@@ -8,6 +8,7 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QStringList>
 #include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -15,6 +16,12 @@
 namespace {
 constexpr int kTransposeButtonSize = 28;
 constexpr int kTransposeSpacing    = 4;
+
+QString icVectorText(const ICVector &icv){
+    QStringList parts;
+    for(int value : icv) parts << QString::number(value);
+    return QStringLiteral("<%1>").arg(parts.join(QStringLiteral(", ")));
+}
 }
 
 PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
@@ -24,6 +31,10 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
 
     for (int i = 0; i < 12; ++i)
         m_pcsCheckBoxes[i] = findChild<QCheckBox*>(QStringLiteral("pcCheck%1").arg(i));
+
+    m_icVectorLabel = new QLabel(this);
+    m_icVectorLabel->setAlignment(Qt::AlignCenter);
+    ui->checksGrid->addWidget(m_icVectorLabel, 2, 0, 1, 12);
 
     auto *invertButton = new QPushButton(tr("инвертировать"), this);
     invertButton->setProperty("secondary", true);
@@ -122,6 +133,7 @@ void PCCalcWidget::updateTextFields(){
     updateRelatedSets();
     updateRecordButton();
     m_clockWidget->setPcs(m_context->getNormalForm());
+    m_icVectorLabel->setText(icVectorText(m_context->getIcVector()));
 }
 
 void PCCalcWidget::updateRecordButton(){

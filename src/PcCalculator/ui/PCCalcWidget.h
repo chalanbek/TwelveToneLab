@@ -7,6 +7,7 @@
 
 class Ui_PCCalcWidget;
 class QCheckBox;
+class QLabel;
 class PCClockWidget;
 
 class PCCalcWidget : public QWidget {
@@ -43,4 +44,5 @@ private:
     std::array<QCheckBox*, 12> m_pcsCheckBoxes{};
     PCContext *m_context {nullptr};
     PCClockWidget *m_clockWidget {nullptr};
+    QLabel *m_icVectorLabel {nullptr};
 };

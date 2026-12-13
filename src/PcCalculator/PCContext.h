@@ -143,6 +143,13 @@ public:
      */
     PCPitches getNormalForm() const;
 
+    /**
+     * @brief Returns the interval-class vector of the current set.
+     * For sets with fewer than two pitch classes all components are zero.
+     * @return Interval-class vector of the current set.
+     */
+    ICVector getIcVector() const;
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;

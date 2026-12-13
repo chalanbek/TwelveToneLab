@@ -71,6 +71,7 @@ const std::vector<PCSet> &PCContext::getSupSets() const{return m_supsets;}
 const PCString &PCContext::getSubSetsText() const{return m_subsetsText;}
 const PCString &PCContext::getSupSetsText() const{return m_supsetsText;}
 PCPitches PCContext::getNormalForm() const{return m_set.getNormalForm();}
+ICVector PCContext::getIcVector() const{return m_set.fillICVector();}
 
 bool PCContext::contains(int pc) const{return m_set.contains(pc);}
 
