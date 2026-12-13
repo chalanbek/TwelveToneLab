@@ -26,9 +26,10 @@ signals:
 private:
     void buildFileMenu();
     void buildEditMenu();
+    void buildSetMenu();
     void buildViewMenu();
     void buildHelpMenu();
-    
+
     QAction *makeAction(QMenu *menu,
                         const QString &text,
                         const QKeySequence &shortcut,
