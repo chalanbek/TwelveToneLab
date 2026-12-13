@@ -1,5 +1,6 @@
 #include "PCCalcWidget.h"
 #include "ui_PCCalcWidget.h"
+#include "PCClockWidget.h"
 
 #include <QCheckBox>
 #include <QGridLayout>
@@ -16,6 +17,9 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
 
     for (int i = 0; i < 12; ++i)
         m_pcsCheckBoxes[i] = findChild<QCheckBox*>(QStringLiteral("pcCheck%1").arg(i));
+
+    m_clockWidget = new PCClockWidget(this);
+    ui->setsGrid->addWidget(m_clockWidget, 3, 1, 2, 1);
 
     populateMatrixTypes();
 
@@ -59,6 +63,7 @@ void PCCalcWidget::updateTextFields(){
     placeMatrix(m_context->getMatrix());
     updateRelatedSets();
     updateRecordButton();
+    m_clockWidget->setSet(m_context->getSet());
 }
 
 void PCCalcWidget::updateRecordButton(){

@@ -7,6 +7,7 @@
 
 class Ui_PCCalcWidget;
 class QCheckBox;
+class PCClockWidget;
 
 class PCCalcWidget : public QWidget {
     Q_OBJECT
@@ -38,4 +39,5 @@ private:
     Ui_PCCalcWidget *ui;
     std::array<QCheckBox*, 12> m_pcsCheckBoxes{};
     PCContext *m_context {nullptr};
+    PCClockWidget *m_clockWidget {nullptr};
 };
