@@ -26,6 +26,7 @@ private slots:
     void onSubsetTypeChanged(int index);
     void onSupsetTypeChanged(int index);
     void onMatrixTypeChanged(int index);
+    void onClockPcClicked(int pc);
 
 private:
     void connectSignals();

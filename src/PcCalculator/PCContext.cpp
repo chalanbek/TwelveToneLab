@@ -66,11 +66,30 @@ void PCContext::setSupSetsType(PCCalc::SetType type){
 const PCString &PCContext::getUserForteNuberInput() const {return m_userForteNumberInput;}
 const PCString &PCContext::getUserSetInput() const {return m_userSetInput;}
 const PCMatrix &PCContext::getMatrix() const{return  m_matrix;}
-const PCSet &PCContext::getSet() const{return m_set;}
 const std::vector<PCSet> &PCContext::getSubSets() const{return m_subsets;}
 const std::vector<PCSet> &PCContext::getSupSets() const{return m_supsets;}
 const PCString &PCContext::getSubSetsText() const{return m_subsetsText;}
 const PCString &PCContext::getSupSetsText() const{return m_supsetsText;}
+PCPitches PCContext::getNormalForm() const{return m_set.getNormalForm();}
+
+bool PCContext::contains(int pc) const{return m_set.contains(pc);}
+
+void PCContext::addPc(int pc){
+    m_set.addPc(pc);
+    syncWithSet();
+}
+
+void PCContext::removePc(int pc){
+    m_set.removePc(pc);
+    syncWithSet();
+}
+
+void PCContext::syncWithSet(){
+    m_set.adjustNumberBySet();
+    m_userSetInput = m_set.getNormalForm().toString();
+    m_userForteNumberInput = forteFieldText(m_set);
+    recalculateContext();
+}
 
 void PCContext::fillSetForms(){
     m_primeForm = m_set.getPrimeForm();

@@ -105,10 +105,37 @@ public:
      */
     const PCString &getSupSetsText() const;
 
+    /**
+     * @brief Checks whether the current set contains the given pitch class.
+     * @param pc Pitch class.
+     * @return true if the pitch class is in the current set, false otherwise.
+     */
+    bool contains(int pc) const;
+
+    /**
+     * @brief Adds a pitch class to the current set and updates the context.
+     * Invalid or already present pitch classes are ignored.
+     * @param pc Pitch class.
+     */
+    void addPc(int pc);
+
+    /**
+     * @brief Removes a pitch class from the current set and updates the context.
+     * Pitch classes that are not present in the current set are ignored.
+     * @param pc Pitch class.
+     */
+    void removePc(int pc);
+
+    /**
+     * @brief Returns the normal form of the current set.
+     * @return Normal form of the current set.
+     */
+    PCPitches getNormalForm() const;
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
-    const PCSet &getSet() const;
+
 private:
     /**
      * @brief Fills prime form and normal form of current set.
@@ -133,6 +160,12 @@ private:
      * @brief Recalculates the set forms, the matrix and the related sets when the set is changed.
      */
     void recalculateContext();
+
+    /**
+     * @brief Verifies the current set against the Forte table, updates the user-facing fields and recalculates the context.
+     * Used after the current set has been changed one pitch class at a time.
+     */
+    void syncWithSet();
     
     PCString m_userForteNumberInput;                              /// The Forte number entered by the user, converted to a standard format.
     PCString m_userSetInput;                                 /// A pitch-class string based on a  set entered by user.

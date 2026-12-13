@@ -45,6 +45,8 @@ void PCCalcWidget::connectSignals(){
     connect(ui->supsetTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onSupsetTypeChanged);
 
     connect(ui->matrixTypeComboBox, &QComboBox::currentIndexChanged, this, &PCCalcWidget::onMatrixTypeChanged);
+
+    connect(m_clockWidget, &PCClockWidget::pcClicked, this, &PCCalcWidget::onClockPcClicked);
 }
 
 std::vector<int> PCCalcWidget::checkedPcs() const{
@@ -63,12 +65,12 @@ void PCCalcWidget::updateTextFields(){
     placeMatrix(m_context->getMatrix());
     updateRelatedSets();
     updateRecordButton();
-    m_clockWidget->setSet(m_context->getSet());
+    m_clockWidget->setPcs(m_context->getNormalForm());
 }
 
 void PCCalcWidget::updateRecordButton(){
     QPushButton *button = ui->pcsCheckboxRecordButton;
-    const bool valid = PCCalc::checkSetSize(static_cast<int>(m_context->getSet().size()));
+    const bool valid = PCCalc::checkSetSize(static_cast<int>(m_context->getNormalForm().size()));
     button->setProperty("primary", valid);
     button->setProperty("secondary", !valid);
     button->style()->unpolish(button);
@@ -122,6 +124,15 @@ void PCCalcWidget::onMatrixTypeChanged(int index){
     PCCalc::MatrixType type = static_cast<PCCalc::MatrixType>(value);
     m_context->setMatrixType(type);
     placeMatrix(m_context->getMatrix());
+}
+
+void PCCalcWidget::onClockPcClicked(int pc){
+    if(m_context->contains(pc)) m_context->removePc(pc);
+    else m_context->addPc(pc);
+
+    for(int k = 0; k < 12; ++k)
+        m_pcsCheckBoxes[k]->setChecked(m_context->contains(k));
+    updateTextFields();
 }
 
 void PCCalcWidget::populateMatrixTypes(){
