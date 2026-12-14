@@ -1,0 +1,24 @@
+#pragma once
+#include <QGraphicsView>
+
+class QGraphicsProxyWidget;
+
+class ZoomView : public QGraphicsView {
+public:
+    explicit ZoomView(QWidget *content, QWidget *parent = nullptr);
+
+    void zoomIn();
+    void zoomOut();
+    void resetZoom();
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void setZoomLevel(int level);
+    void updateContentGeometry();
+
+    QGraphicsProxyWidget *m_proxy = nullptr;
+    int m_level;
+};

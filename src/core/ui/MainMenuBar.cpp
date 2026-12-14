@@ -230,17 +230,23 @@ void MainMenuBar::buildViewMenu()
 {
     QMenu *menu = addMenu(tr("Вид"));
 
-    addCheckItem(menu, tr("Левая панель"))->setChecked(true);
-    addCheckItem(menu, tr("Правая панель"))->setChecked(true);
-    addCheckItem(menu, tr("Панель результатов"))->setChecked(true);
+    QAction *leftPanel = addCheckItem(menu, tr("Левая панель"));
+    QAction *rightPanel = addCheckItem(menu, tr("Правая панель"));
+    QAction *resultsPanel = addCheckItem(menu, tr("Панель результатов"));
+    for(QAction *action : {leftPanel, rightPanel, resultsPanel}) action->setChecked(true);
+
+    connect(leftPanel, &QAction::toggled, this, &MainMenuBar::leftPanelToggled);
+    connect(rightPanel, &QAction::toggled, this, &MainMenuBar::rightPanelToggled);
+    connect(rightPanel, &QAction::toggled, resultsPanel, &QAction::setEnabled);
+    connect(resultsPanel, &QAction::toggled, this, &MainMenuBar::resultsPanelToggled);
     menu->addSeparator();
 
     QMenu *zoomMenu = menu->addMenu(tr("Масштаб"));
-    addItem(zoomMenu, tr("Увеличить"), QKeySequence(QStringLiteral("Ctrl+=")));
-    addItem(zoomMenu, tr("Уменьшить"), QKeySequence(QStringLiteral("Ctrl+-")));
-    addItem(zoomMenu, tr("Сбросить"), QKeySequence(QStringLiteral("Ctrl+0")));
+    makeAction(zoomMenu, tr("Увеличить"), QKeySequence(QStringLiteral("Ctrl+=")), &MainMenuBar::zoomInRequested);
+    makeAction(zoomMenu, tr("Уменьшить"), QKeySequence(QStringLiteral("Ctrl+-")), &MainMenuBar::zoomOutRequested);
+    makeAction(zoomMenu, tr("Сбросить"), QKeySequence(QStringLiteral("Ctrl+0")), &MainMenuBar::zoomResetRequested);
 
-    addItem(menu, tr("Полноэкранный режим"), QKeySequence::FullScreen);
+    makeAction(menu, tr("Полноэкранный режим"), QKeySequence::FullScreen, &MainMenuBar::fullScreenRequested);
 }
 
 void MainMenuBar::buildHelpMenu()

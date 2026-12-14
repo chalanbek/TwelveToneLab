@@ -60,6 +60,21 @@ PCContext *DocumentWorkspace::context(){
     return &m_context;
 }
 
+void DocumentWorkspace::setLeftPanelVisible(bool visible){
+    ui->leftPanel->setVisible(visible);
+    updatePanelProportions();
+}
+
+void DocumentWorkspace::setRightPanelVisible(bool visible){
+    ui->rightPanel->setVisible(visible);
+    updatePanelProportions();
+}
+
+void DocumentWorkspace::setResultsPanelVisible(bool visible){
+    m_resultsPanel->setVisible(visible);
+    updatePanelProportions();
+}
+
 void DocumentWorkspace::resizeEvent(QResizeEvent *event){
     QWidget::resizeEvent(event);
     if(m_descriptionEditor) m_descriptionEditor->setGeometry(rect());
@@ -67,7 +82,9 @@ void DocumentWorkspace::resizeEvent(QResizeEvent *event){
 }
 
 void DocumentWorkspace::updatePanelProportions(){
-    const int extra = m_resultsPanel->minimumWidth() + ui->rightLayout->spacing();
+    const int extra = m_resultsPanel->isHidden()
+        ? 0
+        : m_resultsPanel->minimumWidth() + ui->rightLayout->spacing();
     const int available = width() - ui->contentLayout->spacing();
     const int left = std::max(1, (available - extra) / 2);
     const int right = std::max(1, available - left);

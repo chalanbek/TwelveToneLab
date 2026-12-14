@@ -27,6 +27,13 @@ signals:
     void helpRequested();
     void shortcutsRequested();
     void aboutRequested();
+    void leftPanelToggled(bool visible);
+    void rightPanelToggled(bool visible);
+    void resultsPanelToggled(bool visible);
+    void zoomInRequested();
+    void zoomOutRequested();
+    void zoomResetRequested();
+    void fullScreenRequested();
 
 private:
     void buildFileMenu();

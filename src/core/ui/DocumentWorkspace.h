@@ -18,6 +18,10 @@ public:
     PCCalcWidget  *calcWidget() const;
     PCContext     *context();
 
+    void setLeftPanelVisible(bool visible);
+    void setRightPanelVisible(bool visible);
+    void setResultsPanelVisible(bool visible);
+
 protected:
     void resizeEvent(QResizeEvent *event) override;
 

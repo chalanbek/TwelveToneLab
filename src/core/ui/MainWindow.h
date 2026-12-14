@@ -6,6 +6,8 @@
 class Ui_MainWindow;
 class MainMenuBar;
 class HelpOverlay;
+class ZoomView;
+class DocumentWorkspace;
 class QResizeEvent;
 
 class MainWindow : public QMainWindow {
@@ -26,6 +28,13 @@ private:
     void saveCurrentFile();
     void saveCurrentFileAs();
 
+    void setLeftPanelVisible(bool visible);
+    void setRightPanelVisible(bool visible);
+    void setResultsPanelVisible(bool visible);
+    void applyPanelVisibility(DocumentWorkspace *workspace);
+    void applyPanelVisibilityToAll();
+    void toggleFullScreen();
+
     void showHelp();
     void showShortcuts();
     void showAbout();
@@ -37,4 +46,8 @@ private:
     QString        m_helpMarkdown;
     int            m_helpFilterIndex = 0;
     int m_untitledCounter = 0;
+    ZoomView      *m_zoomView = nullptr;
+    bool           m_leftPanelVisible = true;
+    bool           m_rightPanelVisible = true;
+    bool           m_resultsPanelVisible = true;
 };

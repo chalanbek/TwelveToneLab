@@ -3,6 +3,7 @@
 #include "MainMenuBar.h"
 #include "DocumentWorkspace.h"
 #include "HelpOverlay.h"
+#include "ZoomView.h"
 #include "core/defines.h"
 #include "PcCalculator/ForteTable.h"
 #include "PcCalculator/PCSetClass.h"
@@ -134,6 +135,13 @@ MainWindow::MainWindow(QWidget *parent)
     m_menuBar = new MainMenuBar(this);
     setMenuBar(m_menuBar);
 
+    auto *placeholder = new QWidget(ui->centralwidget);
+    delete ui->mainLayout->replaceWidget(ui->workspaceStack, placeholder);
+    ui->workspaceStack->setStyleSheet(styleSheet());
+    m_zoomView = new ZoomView(ui->workspaceStack, ui->centralwidget);
+    delete ui->mainLayout->replaceWidget(placeholder, m_zoomView);
+    delete placeholder;
+
     m_helpOverlay = new HelpOverlay(ui->centralwidget);
     m_helpOverlay->setFilterItems(filterItems());
 
@@ -153,6 +161,13 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::helpRequested,      this, &MainWindow::showHelp);
     connect(m_menuBar, &MainMenuBar::shortcutsRequested, this, &MainWindow::showShortcuts);
     connect(m_menuBar, &MainMenuBar::aboutRequested,     this, &MainWindow::showAbout);
+    connect(m_menuBar, &MainMenuBar::leftPanelToggled,    this, &MainWindow::setLeftPanelVisible);
+    connect(m_menuBar, &MainMenuBar::rightPanelToggled,   this, &MainWindow::setRightPanelVisible);
+    connect(m_menuBar, &MainMenuBar::resultsPanelToggled, this, &MainWindow::setResultsPanelVisible);
+    connect(m_menuBar, &MainMenuBar::zoomInRequested,     this, [this]{ m_zoomView->zoomIn(); });
+    connect(m_menuBar, &MainMenuBar::zoomOutRequested,    this, [this]{ m_zoomView->zoomOut(); });
+    connect(m_menuBar, &MainMenuBar::zoomResetRequested,  this, [this]{ m_zoomView->resetZoom(); });
+    connect(m_menuBar, &MainMenuBar::fullScreenRequested, this, &MainWindow::toggleFullScreen);
     newFile();
 }
 
@@ -169,6 +184,7 @@ int MainWindow::addFileTab(const QString &title, const QString &path){
     Q_UNUSED(path)
 
     auto *workspace = new DocumentWorkspace(ui->workspaceStack);
+    applyPanelVisibility(workspace);
     ui->workspaceStack->addWidget(workspace);
 
     const int index = ui->fileTabs->addTab(title);
@@ -191,6 +207,37 @@ void MainWindow::saveCurrentFile(){
 }
 
 void MainWindow::saveCurrentFileAs(){
+}
+
+void MainWindow::setLeftPanelVisible(bool visible){
+    m_leftPanelVisible = visible;
+    applyPanelVisibilityToAll();
+}
+
+void MainWindow::setRightPanelVisible(bool visible){
+    m_rightPanelVisible = visible;
+    applyPanelVisibilityToAll();
+}
+
+void MainWindow::setResultsPanelVisible(bool visible){
+    m_resultsPanelVisible = visible;
+    applyPanelVisibilityToAll();
+}
+
+void MainWindow::applyPanelVisibility(DocumentWorkspace *workspace){
+    workspace->setLeftPanelVisible(m_leftPanelVisible);
+    workspace->setRightPanelVisible(m_rightPanelVisible);
+    workspace->setResultsPanelVisible(m_resultsPanelVisible);
+}
+
+void MainWindow::applyPanelVisibilityToAll(){
+    for(int i = 0; i < ui->workspaceStack->count(); ++i)
+        if(auto *workspace = qobject_cast<DocumentWorkspace *>(ui->workspaceStack->widget(i)))
+            applyPanelVisibility(workspace);
+}
+
+void MainWindow::toggleFullScreen(){
+    setWindowState(windowState() ^ Qt::WindowFullScreen);
 }
 
 void MainWindow::showHelp(){
