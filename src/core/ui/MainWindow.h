@@ -7,6 +7,8 @@ class Ui_MainWindow;
 class MainMenuBar;
 class HelpOverlay;
 class ZoomView;
+class InputOverlay;
+class PCCalcWidget;
 class DocumentWorkspace;
 class QResizeEvent;
 
@@ -34,6 +36,10 @@ private:
     void applyPanelVisibility(DocumentWorkspace *workspace);
     void applyPanelVisibilityToAll();
     void toggleFullScreen();
+    void connectSetMenu();
+    PCCalcWidget *currentCalcWidget() const;
+    void askTransposition();
+    void askForteNumber();
 
     void showHelp();
     void showShortcuts();
@@ -47,6 +53,7 @@ private:
     int            m_helpFilterIndex = 0;
     int m_untitledCounter = 0;
     ZoomView      *m_zoomView = nullptr;
+    InputOverlay  *m_inputOverlay = nullptr;
     bool           m_leftPanelVisible = true;
     bool           m_rightPanelVisible = true;
     bool           m_resultsPanelVisible = true;

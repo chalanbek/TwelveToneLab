@@ -16,11 +16,22 @@ public:
     explicit PCCalcWidget(PCContext *context, QWidget *parent = nullptr);
     ~PCCalcWidget() override;
 
+    void applyForteNumber(const QString &number);
+    void rotateSet(int semitones);
+    void invertSet();
+    void selectSubsetSize(int size);
+    void selectSupsetSize(int size);
+    void selectMatrixType(PCCalc::MatrixType type);
+    PCCalc::MatrixType matrixType() const;
+    void recordResult();
+
+public slots:
+    void userSetInputApply();
+
 signals:
     void recordRequested();
 
 private slots:
-    void userSetInputApply();
     void userForteNumberInputApply();
     void userPcsCheckboxApply();
     void userPcsCheckboxClear();
@@ -33,7 +44,6 @@ private:
     void connectSignals();
     std::vector<int> checkedPcs() const;
     void syncCheckBoxes();
-    void rotateSet(int semitones);
     void updateTextFields();
     void updateRecordButton();
     void updateRelatedSets();

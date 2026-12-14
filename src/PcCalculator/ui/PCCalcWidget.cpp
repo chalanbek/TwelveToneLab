@@ -70,11 +70,7 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
 
     connectSignals();
 
-    connect(invertButton, &QPushButton::clicked, this, [this]{
-        m_context->invert();
-        syncCheckBoxes();
-        updateTextFields();
-    });
+    connect(invertButton, &QPushButton::clicked, this, &PCCalcWidget::invertSet);
 
     connect(transposeUpButton,   &QPushButton::clicked, this, [this]{ rotateSet(1); });
     connect(transposeDownButton, &QPushButton::clicked, this, [this]{ rotateSet(-1); });
@@ -84,6 +80,38 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
 
 PCCalcWidget::~PCCalcWidget(){
     delete ui;
+}
+
+void PCCalcWidget::applyForteNumber(const QString &number){
+    ui->forteNumberInputLineEdit->setText(number);
+    userForteNumberInputApply();
+}
+
+void PCCalcWidget::invertSet(){
+    m_context->invert();
+    syncCheckBoxes();
+    updateTextFields();
+}
+
+void PCCalcWidget::selectSubsetSize(int size){
+    ui->subsetTypeComboBox->setCurrentIndex(size < 0 ? 0 : size - 2);
+}
+
+void PCCalcWidget::selectSupsetSize(int size){
+    ui->supsetTypeComboBox->setCurrentIndex(size < 0 ? 0 : size - 2);
+}
+
+void PCCalcWidget::selectMatrixType(PCCalc::MatrixType type){
+    ui->matrixTypeComboBox->setCurrentIndex(static_cast<int>(type) + 1);
+}
+
+PCCalc::MatrixType PCCalcWidget::matrixType() const{
+    const int index = ui->matrixTypeComboBox->currentIndex();
+    return static_cast<PCCalc::MatrixType>(index <= 0 ? -1 : index - 1);
+}
+
+void PCCalcWidget::recordResult(){
+    ui->pcsCheckboxRecordButton->click();
 }
 
 void PCCalcWidget::connectSignals(){

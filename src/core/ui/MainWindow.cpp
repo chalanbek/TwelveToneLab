@@ -4,6 +4,8 @@
 #include "DocumentWorkspace.h"
 #include "HelpOverlay.h"
 #include "ZoomView.h"
+#include "InputOverlay.h"
+#include "PcCalculator/ui/PCCalcWidget.h"
 #include "core/defines.h"
 #include "PcCalculator/ForteTable.h"
 #include "PcCalculator/PCSetClass.h"
@@ -150,6 +152,10 @@ MainWindow::MainWindow(QWidget *parent)
         renderHelp();
     });
 
+    m_inputOverlay = new InputOverlay(ui->centralwidget);
+    connect(ui->fileTabs, &QTabBar::currentChanged, m_inputOverlay, &QWidget::hide);
+    connectSetMenu();
+
     connect(m_menuBar, &MainMenuBar::newRequested,       this, &MainWindow::newFile);
     connect(m_menuBar, &MainMenuBar::openRequested,      this, &MainWindow::openFile);
     connect(m_menuBar, &MainMenuBar::saveRequested,      this, &MainWindow::saveCurrentFile);
@@ -178,6 +184,7 @@ MainWindow::~MainWindow(){
 void MainWindow::resizeEvent(QResizeEvent *event){
     QMainWindow::resizeEvent(event);
     if(m_helpOverlay) m_helpOverlay->setGeometry(ui->centralwidget->rect());
+    if(m_inputOverlay) m_inputOverlay->setGeometry(ui->centralwidget->rect());
 }
 
 int MainWindow::addFileTab(const QString &title, const QString &path){
@@ -238,6 +245,66 @@ void MainWindow::applyPanelVisibilityToAll(){
 
 void MainWindow::toggleFullScreen(){
     setWindowState(windowState() ^ Qt::WindowFullScreen);
+}
+
+void MainWindow::connectSetMenu(){
+    connect(m_menuBar, &MainMenuBar::applyInputRequested, this, [this]{
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->userSetInputApply();
+    });
+    connect(m_menuBar, &MainMenuBar::transposeRequested, this, [this](int steps){
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->rotateSet(steps);
+    });
+    connect(m_menuBar, &MainMenuBar::invertRequested, this, [this]{
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->invertSet();
+    });
+    connect(m_menuBar, &MainMenuBar::subsetsRequested, this, [this](int size){
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->selectSubsetSize(size);
+    });
+    connect(m_menuBar, &MainMenuBar::supsetsRequested, this, [this](int size){
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->selectSupsetSize(size);
+    });
+    connect(m_menuBar, &MainMenuBar::recordRequested, this, [this]{
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->recordResult();
+    });
+
+    connect(m_menuBar, &MainMenuBar::matrixRequested, this, [this](int type){
+        if(PCCalcWidget *calc = currentCalcWidget())
+            calc->selectMatrixType(static_cast<PCCalc::MatrixType>(type));
+    });
+    connect(m_menuBar, &MainMenuBar::rowMenuAboutToShow, this, [this]{
+        if(PCCalcWidget *calc = currentCalcWidget())
+            m_menuBar->setMatrixType(static_cast<int>(calc->matrixType()));
+    });
+    connect(m_menuBar, &MainMenuBar::transposeByIntervalRequested, this, &MainWindow::askTransposition);
+    connect(m_menuBar, &MainMenuBar::forteSearchRequested,         this, &MainWindow::askForteNumber);
+}
+
+PCCalcWidget *MainWindow::currentCalcWidget() const{
+    auto *workspace = qobject_cast<DocumentWorkspace *>(ui->workspaceStack->currentWidget());
+    return workspace ? workspace->calcWidget() : nullptr;
+}
+
+void MainWindow::askTransposition(){
+    m_inputOverlay->open(tr("Транспонировать"), tr("Интервал в полутонах, например -5"),
+                         tr("Введите целое число"), [this](const QString &text){
+        bool ok = false;
+        const int steps = text.toInt(&ok);
+        PCCalcWidget *calc = currentCalcWidget();
+        if(!ok || !calc) return false;
+        calc->rotateSet(steps % 12);
+        return true;
+    });
+}
+
+void MainWindow::askForteNumber(){
+    m_inputOverlay->open(tr("Найти по номеру Форте"), tr("Например 4-z29"),
+                         tr("Набор с таким номером не найден"), [this](const QString &text){
+        const std::string number = text.toStdString();
+        PCCalcWidget *calc = currentCalcWidget();
+        if(!calc || !PCCalc::PCValNum(number) || !PCCalc::forteNumberCorrect(number)) return false;
+        calc->applyForteNumber(text);
+        return true;
+    });
 }
 
 void MainWindow::showHelp(){

@@ -184,18 +184,21 @@ void MainMenuBar::buildEditMenu()
 void MainMenuBar::buildSetMenu()
 {
     QMenu *menu = addMenu(tr("Ряд"));
+    connect(menu, &QMenu::aboutToShow, this, &MainMenuBar::rowMenuAboutToShow);
 
-    addItem(menu, tr("Применить ввод"));
+    makeAction(menu, tr("Применить ввод"), QKeySequence(), &MainMenuBar::applyInputRequested);
 
     QMenu *transposeMenu = menu->addMenu(tr("Транспонировать"));
-    addItem(transposeMenu, tr("Вверх на 1 полутон"), QKeySequence(QStringLiteral("Ctrl+Up")));
-    addItem(transposeMenu, tr("Вниз на 1 полутон"), QKeySequence(QStringLiteral("Ctrl+Down")));
-    addItem(transposeMenu, tr("На произвольный интервал…"));
+    connect(addItem(transposeMenu, tr("Вверх на 1 полутон"), QKeySequence(QStringLiteral("Ctrl+Up"))),
+            &QAction::triggered, this, [this]{ emit transposeRequested(1); });
+    connect(addItem(transposeMenu, tr("Вниз на 1 полутон"), QKeySequence(QStringLiteral("Ctrl+Down"))),
+            &QAction::triggered, this, [this]{ emit transposeRequested(-1); });
+    makeAction(transposeMenu, tr("На произвольный интервал…"), QKeySequence(), &MainMenuBar::transposeByIntervalRequested);
 
-    addItem(menu, tr("Инвертировать"));
+    makeAction(menu, tr("Инвертировать"), QKeySequence(), &MainMenuBar::invertRequested);
     menu->addSeparator();
 
-    addItem(menu, tr("Найти по номеру Форте…"), QKeySequence::Find);
+    makeAction(menu, tr("Найти по номеру Форте…"), QKeySequence::Find, &MainMenuBar::forteSearchRequested);
 
     const QStringList sizeNames {
         tr("Трихорд"), tr("Тетрахорд"), tr("Пентахорд"), tr("Гексахорд"),
@@ -203,10 +206,18 @@ void MainMenuBar::buildSetMenu()
     };
 
     QMenu *subsetsMenu = menu->addMenu(tr("Подмножества"));
-    for(const QString &name : sizeNames) addItem(subsetsMenu, name);
-
     QMenu *supsetsMenu = menu->addMenu(tr("Надмножества"));
-    for(const QString &name : sizeNames) addItem(supsetsMenu, name);
+    connect(addItem(subsetsMenu, tr("Нет")), &QAction::triggered,
+            this, [this]{ emit subsetsRequested(-1); });
+    connect(addItem(supsetsMenu, tr("Нет")), &QAction::triggered,
+            this, [this]{ emit supsetsRequested(-1); });
+    for(int i = 0; i < sizeNames.size(); ++i){
+        const int size = i + 3;
+        connect(addItem(subsetsMenu, sizeNames.at(i)), &QAction::triggered,
+                this, [this, size]{ emit subsetsRequested(size); });
+        connect(addItem(supsetsMenu, sizeNames.at(i)), &QAction::triggered,
+                this, [this, size]{ emit supsetsRequested(size); });
+    }
 
     QMenu *matrixMenu = menu->addMenu(tr("Матрица"));
     QActionGroup *matrixGroup = new QActionGroup(this);
@@ -217,13 +228,21 @@ void MainMenuBar::buildSetMenu()
         tr("Транспонирование с инверсией по y"),
         tr("Инверсия с инверсией по y")
     };
-    for(const QString &name : matrixNames){
-        QAction *action = addCheckItem(matrixMenu, name);
+    for(int type = 0; type < matrixNames.size(); ++type){
+        QAction *action = addCheckItem(matrixMenu, matrixNames.at(type));
         matrixGroup->addAction(action);
+        m_matrixActions << action;
+        connect(action, &QAction::triggered, this, [this, type]{ emit matrixRequested(type); });
     }
     menu->addSeparator();
 
-    addItem(menu, tr("Записать результат"), QKeySequence(QStringLiteral("Ctrl+R")));
+    makeAction(menu, tr("Записать результат"), QKeySequence(QStringLiteral("Ctrl+R")), &MainMenuBar::recordRequested);
+}
+
+void MainMenuBar::setMatrixType(int type)
+{
+    for(int i = 0; i < m_matrixActions.size(); ++i)
+        m_matrixActions.at(i)->setChecked(i == type);
 }
 
 void MainMenuBar::buildViewMenu()

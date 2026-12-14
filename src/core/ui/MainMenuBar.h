@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QList>
 #include <QMenuBar>
 
 class QAction;
@@ -11,6 +12,7 @@ public:
     explicit MainMenuBar(QWidget *parent = nullptr);
 
     QString shortcutsHtml() const;
+    void setMatrixType(int type);
 
 public slots:
     void setSaveEnabled(bool enabled);
@@ -34,6 +36,16 @@ signals:
     void zoomOutRequested();
     void zoomResetRequested();
     void fullScreenRequested();
+    void rowMenuAboutToShow();
+    void applyInputRequested();
+    void transposeRequested(int steps);
+    void transposeByIntervalRequested();
+    void invertRequested();
+    void forteSearchRequested();
+    void subsetsRequested(int size);
+    void supsetsRequested(int size);
+    void matrixRequested(int type);
+    void recordRequested();
 
 private:
     void buildFileMenu();
@@ -48,4 +60,5 @@ private:
                         void (MainMenuBar::*signal)());
 
     QAction *m_saveAction = nullptr;
+    QList<QAction *> m_matrixActions;
 };

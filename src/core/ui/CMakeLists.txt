@@ -5,6 +5,7 @@ add_library(core_ui STATIC
     DocumentWorkspace.h DocumentWorkspace.cpp DocumentWorkspace.ui
     HelpOverlay.h       HelpOverlay.cpp
     ZoomView.h          ZoomView.cpp
+    InputOverlay.h      InputOverlay.cpp
 )
 
 add_library(my_project::core_ui ALIAS core_ui)
