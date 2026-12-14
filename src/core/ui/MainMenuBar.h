@@ -10,6 +10,8 @@ class MainMenuBar : public QMenuBar {
 public:
     explicit MainMenuBar(QWidget *parent = nullptr);
 
+    QString shortcutsHtml() const;
+
 public slots:
     void setSaveEnabled(bool enabled);
 
@@ -22,6 +24,9 @@ signals:
     void closeTabRequested();
     void settingsRequested();
     void exitRequested();
+    void helpRequested();
+    void shortcutsRequested();
+    void aboutRequested();
 
 private:
     void buildFileMenu();

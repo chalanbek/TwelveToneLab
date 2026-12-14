@@ -3,10 +3,24 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QKeySequence>
+#include <QList>
 #include <QMenu>
 #include <QStringList>
 
 namespace {
+constexpr const char *kHeaderBg   = "#252a33";
+constexpr const char *kRowBgEven  = "#1c1f26";
+constexpr const char *kRowBgOdd   = "#171a21";
+constexpr const char *kAccent     = "#6c8cff";
+constexpr const char *kText       = "#e6e8ec";
+constexpr const char *kMuted      = "#8b93a1";
+constexpr const char *kSeparator  = "#5b6270";
+
+struct ShortcutRow {
+    QString path;
+    QStringList keys;
+};
+
 QAction *addItem(QMenu *menu, const QString &text, const QKeySequence &shortcut = QKeySequence())
 {
     QAction *action = menu->addAction(text);
@@ -20,6 +34,61 @@ QAction *addCheckItem(QMenu *menu, const QString &text)
     action->setCheckable(true);
     return action;
 }
+
+void collectShortcuts(const QList<QAction *> &actions, const QString &path, QList<ShortcutRow> &rows)
+{
+    for(QAction *action : actions){
+        if(action->isSeparator()) continue;
+
+        const QString text = action->text();
+        const QString fullPath = path.isEmpty() ? text : path + QStringLiteral(" → ") + text;
+
+        if(QMenu *submenu = action->menu()){
+            collectShortcuts(submenu->actions(), fullPath, rows);
+            continue;
+        }
+
+        const QKeySequence key = action->shortcut();
+        if(key.isEmpty()) continue;
+
+        ShortcutRow row;
+        row.path = fullPath;
+        row.keys = key.toString(QKeySequence::NativeText).split(QLatin1Char('+'), Qt::SkipEmptyParts);
+        rows << row;
+    }
+}
+
+QString keyBadges(const QStringList &keys)
+{
+    QStringList badges;
+    for(const QString &key : keys){
+        badges << QStringLiteral(
+                      "<span style=\"background-color:#252a33;color:%1;font-family:monospace;"
+                      "font-weight:600;\">&nbsp;%2&nbsp;</span>")
+                      .arg(QLatin1String(kText), key.toHtmlEscaped());
+    }
+    return badges.join(QStringLiteral("<span style=\"color:%1;\"> + </span>").arg(QLatin1String(kSeparator)));
+}
+
+QString groupHeaderRow(const QString &title)
+{
+    return QStringLiteral(
+               "<tr><td colspan=\"2\" bgcolor=\"%1\">"
+               "<span style=\"color:%2;font-weight:600;font-size:11pt;\">%3</span>"
+               "</td></tr>")
+        .arg(QLatin1String(kHeaderBg), QLatin1String(kAccent), title.toHtmlEscaped());
+}
+
+QString shortcutRowHtml(const ShortcutRow &row, int index)
+{
+    const QString bg = index % 2 == 0 ? QLatin1String(kRowBgEven) : QLatin1String(kRowBgOdd);
+    return QStringLiteral(
+               "<tr bgcolor=\"%1\">"
+               "<td><span style=\"color:%2;\">%3</span></td>"
+               "<td align=\"right\">%4</td>"
+               "</tr>")
+        .arg(bg, QLatin1String(kText), row.path.toHtmlEscaped(), keyBadges(row.keys));
+}
 }
 
 MainMenuBar::MainMenuBar(QWidget *parent)
@@ -30,6 +99,30 @@ MainMenuBar::MainMenuBar(QWidget *parent)
     buildSetMenu();
     buildViewMenu();
     buildHelpMenu();
+}
+
+QString MainMenuBar::shortcutsHtml() const
+{
+    QString body;
+    for(const QAction *top : actions()){
+        QMenu *menu = top->menu();
+        if(!menu) continue;
+
+        QList<ShortcutRow> rows;
+        collectShortcuts(menu->actions(), QString(), rows);
+        if(rows.isEmpty()) continue;
+
+        body += groupHeaderRow(top->text());
+        for(int i = 0; i < rows.size(); ++i) body += shortcutRowHtml(rows.at(i), i);
+    }
+
+    if(body.isEmpty())
+        body = QStringLiteral("<tr><td><span style=\"color:%1;\">%2</span></td></tr>")
+                   .arg(QLatin1String(kMuted), tr("Сочетания клавиш не назначены").toHtmlEscaped());
+
+    return QStringLiteral(
+               "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"8\" border=\"0\">%1</table>")
+        .arg(body);
 }
 
 QAction *MainMenuBar::makeAction(QMenu *menu,
@@ -154,10 +247,16 @@ void MainMenuBar::buildHelpMenu()
 {
     QMenu *menu = addMenu(tr("Справка"));
 
-    addItem(menu, tr("Справка"), QKeySequence::HelpContents);
-    addItem(menu, tr("Горячие клавиши"));
+    QAction *contents = addItem(menu, tr("Справка"), QKeySequence::HelpContents);
+    connect(contents, &QAction::triggered, this, &MainMenuBar::helpRequested);
+
+    QAction *shortcuts = addItem(menu, tr("Горячие клавиши"));
+    connect(shortcuts, &QAction::triggered, this, &MainMenuBar::shortcutsRequested);
+
     menu->addSeparator();
-    addItem(menu, tr("О программе"));
+
+    QAction *about = addItem(menu, tr("О программе"));
+    connect(about, &QAction::triggered, this, &MainMenuBar::aboutRequested);
 }
 
 void MainMenuBar::setSaveEnabled(bool enabled)

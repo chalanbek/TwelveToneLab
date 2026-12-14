@@ -3,6 +3,7 @@ add_library(core_ui STATIC
     MainMenuBar.h       MainMenuBar.cpp       MainMenuBar.ui
     MainLeftBlock.h     MainLeftBlock.cpp     MainLeftBlock.ui
     DocumentWorkspace.h DocumentWorkspace.cpp DocumentWorkspace.ui
+    HelpOverlay.h       HelpOverlay.cpp
 )
 
 add_library(my_project::core_ui ALIAS core_ui)
@@ -10,6 +11,13 @@ add_library(my_project::core_ui ALIAS core_ui)
 set_target_properties(core_ui PROPERTIES
     AUTOMOC ON
     AUTOUIC ON
+)
+
+qt_add_resources(core_ui core_resources
+    PREFIX "/"
+    BASE ${CMAKE_SOURCE_DIR}
+    FILES
+        ${CMAKE_SOURCE_DIR}/data/help/helpMsg.md
 )
 
 target_include_directories(core_ui

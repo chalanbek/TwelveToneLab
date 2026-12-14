@@ -2,16 +2,125 @@
 #include "ui_MainWindow.h"
 #include "MainMenuBar.h"
 #include "DocumentWorkspace.h"
+#include "HelpOverlay.h"
+#include "core/defines.h"
+#include "PcCalculator/ForteTable.h"
+#include "PcCalculator/PCSetClass.h"
 
+#include <QFile>
+#include <QIODevice>
+#include <QResizeEvent>
 #include <QStackedWidget>
+#include <QString>
+#include <QStringList>
 #include <QTabBar>
+#include <QtGlobal>
+
+namespace {
+constexpr int kMinSetSize = 3;
+constexpr int kMaxSetSize = 9;
+
+QString readResourceText(const QString &path)
+{
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly | QIODevice::Text)) return QString();
+    return QString::fromUtf8(file.readAll());
+}
+
+QStringList sizeNames()
+{
+    return {
+        MainWindow::tr("Трихорды"),
+        MainWindow::tr("Тетрахорды"),
+        MainWindow::tr("Пентахорды"),
+        MainWindow::tr("Гексахорды"),
+        MainWindow::tr("Гептахорды"),
+        MainWindow::tr("Октахорды"),
+        MainWindow::tr("Нонахорды")
+    };
+}
+
+QStringList filterItems()
+{
+    QStringList items = sizeNames();
+    items.prepend(MainWindow::tr("Все наборы"));
+    return items;
+}
+
+int setSizeForFilter(int index)
+{
+    return index <= 0 ? 0 : index + kMinSetSize - 1;
+}
+
+QString forteTableHtml(int setSize)
+{
+    constexpr const char *kHeaderBg  = "#252a33";
+    constexpr const char *kRowBgEven = "#1c1f26";
+    constexpr const char *kRowBgOdd  = "#171a21";
+    constexpr const char *kAccent    = "#6c8cff";
+    constexpr const char *kMuted     = "#8b93a1";
+    constexpr const char *kText      = "#e6e8ec";
+
+    QStringList rows;
+    const int count = static_cast<int>(PCCalc::forteTable.size());
+    int shown = 0;
+    for(int i = 0; i < count; ++i){
+        const PCSetClass &setClass = PCCalc::forteTable[i];
+
+        PCPitches pcs;
+        pcs = setClass;
+        if(setSize != 0 && static_cast<int>(pcs.size()) != setSize) continue;
+
+        const QString forte = QString::fromStdString(setClass.getForteNumber());
+        const QString zMate = QString::fromStdString(setClass.getZMateNumber());
+        const QString bg = shown % 2 == 0 ? QString::fromLatin1(kRowBgEven) : QString::fromLatin1(kRowBgOdd);
+        ++shown;
+
+        rows << QStringLiteral(
+                    "<tr bgcolor=\"%1\">"
+                    "<td><span style=\"color:%2;font-weight:600;\">%3</span></td>"
+                    "<td><span style=\"color:%4;\">%5</span></td>"
+                    "<td><span style=\"color:%6;\">%7</span></td>"
+                    "<td><span style=\"color:%8;\">%9</span></td>"
+                    "</tr>")
+                    .arg(bg,
+                         QString::fromLatin1(kAccent), forte,
+                         QString::fromLatin1(kMuted), QString::number(pcs.size()),
+                         QString::fromLatin1(kText), QString::fromStdString(pcs.toString()),
+                         QString::fromLatin1(kMuted), zMate.isEmpty() ? QStringLiteral("—") : zMate);
+    }
+
+    const QString heading = setSize == 0
+        ? MainWindow::tr("Полная таблица Форта")
+        : MainWindow::tr("Таблица Форта: %1").arg(sizeNames().at(setSize - kMinSetSize));
+
+    return QStringLiteral(
+               "<h3>%1</h3>"
+               "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"7\" border=\"0\">"
+               "<tr bgcolor=\"%2\">"
+               "<th align=\"left\"><span style=\"color:%3;\">%4</span></th>"
+               "<th align=\"left\"><span style=\"color:%3;\">%5</span></th>"
+               "<th align=\"left\"><span style=\"color:%3;\">%6</span></th>"
+               "<th align=\"left\"><span style=\"color:%3;\">%7</span></th>"
+               "</tr>"
+               "%8"
+               "</table>")
+        .arg(heading,
+             QString::fromLatin1(kHeaderBg),
+             QString::fromLatin1(kMuted),
+             MainWindow::tr("Номер Форта"),
+             MainWindow::tr("Размер"),
+             MainWindow::tr("Простая форма"),
+             MainWindow::tr("Z-mate"),
+             rows.join(QLatin1Char('\n')));
+}
+}
 
 MainWindow::MainWindow(QWidget *parent)
 : QMainWindow(parent), ui(new Ui_MainWindow){
-    ui->setupUi(this);
+    Q_INIT_RESOURCE(core_resources);
 
-    // Код левой панели (кнопки навигации, QStackedWidget, QButtonGroup)
-    // и создание PCCalcWidget перенесены в DocumentWorkspace / MainLeftBlock.
+    ui->setupUi(this);
 
     ui->fileTabs->setExpanding(false);
     ui->fileTabs->setMovable(false);
@@ -19,15 +128,19 @@ MainWindow::MainWindow(QWidget *parent)
     ui->fileTabs->setElideMode(Qt::ElideRight);
     ui->fileTabs->setUsesScrollButtons(true);
     ui->fileTabs->setDocumentMode(true);
-
-    // Вкладка файла и страница workspaceStack связаны по индексу.
-    // Это работает, пока вкладки нельзя перетаскивать (setMovable(false)):
-    // при добавлении/закрытии вкладки нужно синхронно добавлять/удалять страницу стека.
     connect(ui->fileTabs, &QTabBar::currentChanged,
             ui->workspaceStack, &QStackedWidget::setCurrentIndex);
 
     m_menuBar = new MainMenuBar(this);
     setMenuBar(m_menuBar);
+
+    m_helpOverlay = new HelpOverlay(ui->centralwidget);
+    m_helpOverlay->setFilterItems(filterItems());
+
+    connect(m_helpOverlay, &HelpOverlay::filterChanged, this, [this](int index){
+        m_helpFilterIndex = index;
+        renderHelp();
+    });
 
     connect(m_menuBar, &MainMenuBar::newRequested,       this, &MainWindow::newFile);
     connect(m_menuBar, &MainMenuBar::openRequested,      this, &MainWindow::openFile);
@@ -37,6 +150,9 @@ MainWindow::MainWindow(QWidget *parent)
         closeFileTab(ui->fileTabs->currentIndex());
     });
     connect(m_menuBar, &MainMenuBar::exitRequested,      this, &QWidget::close);
+    connect(m_menuBar, &MainMenuBar::helpRequested,      this, &MainWindow::showHelp);
+    connect(m_menuBar, &MainMenuBar::shortcutsRequested, this, &MainWindow::showShortcuts);
+    connect(m_menuBar, &MainMenuBar::aboutRequested,     this, &MainWindow::showAbout);
     newFile();
 }
 
@@ -44,12 +160,14 @@ MainWindow::~MainWindow(){
     delete ui;
 }
 
+void MainWindow::resizeEvent(QResizeEvent *event){
+    QMainWindow::resizeEvent(event);
+    if(m_helpOverlay) m_helpOverlay->setGeometry(ui->centralwidget->rect());
+}
+
 int MainWindow::addFileTab(const QString &title, const QString &path){
-    // Путь пока не используется: привязка к сохранению файла не реализована.
     Q_UNUSED(path)
 
-    // Сначала добавляем рабочую область, затем вкладку: индексы вкладки и страницы стека совпадают,
-    // а сигнал currentChanged от первой вкладки уже найдёт страницу в стеке.
     auto *workspace = new DocumentWorkspace(ui->workspaceStack);
     ui->workspaceStack->addWidget(workspace);
 
@@ -60,22 +178,43 @@ int MainWindow::addFileTab(const QString &title, const QString &path){
 
 void MainWindow::closeFileTab(int index){
     Q_UNUSED(index)
-    // TODO (реализация): удалить вкладку и соответствующий DocumentWorkspace из ui->workspaceStack.
 }
 
 void MainWindow::newFile(){
-    // Создаёт новую вкладку с пустой рабочей областью; при запуске вызывается из конструктора.
     addFileTab(tr("Без названия %1").arg(++m_untitledCounter));
 }
 
 void MainWindow::openFile(){
-    // TODO (реализация)
 }
 
 void MainWindow::saveCurrentFile(){
-    // TODO (реализация)
 }
 
 void MainWindow::saveCurrentFileAs(){
-    // TODO (реализация)
+}
+
+void MainWindow::showHelp(){
+    m_helpMarkdown = readResourceText(QStringLiteral(":/data/help/helpMsg.md"));
+    renderHelp();
+}
+
+void MainWindow::renderHelp(){
+    m_helpOverlay->showMarkdown(tr("Справка"),
+                                m_helpMarkdown,
+                                forteTableHtml(setSizeForFilter(m_helpFilterIndex)),
+                                true);
+}
+
+void MainWindow::showShortcuts(){
+    m_helpOverlay->showHtml(tr("Горячие клавиши"), m_menuBar->shortcutsHtml());
+}
+
+void MainWindow::showAbout(){
+    const QString html = QStringLiteral("<b>%1</b><br>%2<br><br>%3<br><br>%4<br>Qt %5")
+        .arg(QString::fromUtf8(potomPridumayu::appName),
+             tr("Версия %1").arg(QString::fromUtf8(potomPridumayu::version)),
+             tr("Калькулятор звуковысотных классов на основе теории Аллена Форта."),
+             tr("Курсовая работа по дисциплине «Конструирование программного обеспечения»."),
+             QString::fromUtf8(qVersion()));
+    m_helpOverlay->showHtml(tr("О программе"), html);
 }
