@@ -158,6 +158,48 @@ public:
      */
     ICVector getIcVector() const;
 
+    /**
+     * @brief Sets the display name of the document.
+     * @param name New name.
+     */
+    void setName(const PCString &name);
+
+    /**
+     * @brief Returns the display name of the document.
+     * @return Name of the document.
+     */
+    const PCString &getName() const;
+
+    /**
+     * @brief Sets the path of the file the document is stored in.
+     * @param path New path; an empty string means that the document has no file yet.
+     */
+    void setPath(const PCString &path);
+
+    /**
+     * @brief Returns the path of the file the document is stored in.
+     * @return Path of the file, or an empty string if the document has no file yet.
+     */
+    const PCString &getPath() const;
+
+    /**
+     * @brief Checks whether the document is associated with a file.
+     * @return true if the path is not empty.
+     */
+    bool hasPath() const;
+
+    /**
+     * @brief Marks the document as modified or unmodified since the last save.
+     * @param modified New state of the flag.
+     */
+    void setModified(bool modified);
+
+    /**
+     * @brief Checks whether the document has unsaved changes.
+     * @return true if the document is modified.
+     */
+    bool isModified() const;
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
@@ -206,5 +248,8 @@ private:
     std::vector<PCSet> m_supsets;                            /// Supsets of the current set of the selected type
     PCString m_subsetsText;                                  /// Text displayed in the subsets field
     PCString m_supsetsText;                                  /// Text displayed in the supsets field
+    PCString m_name;                                         /// Display name of the document.
+    PCString m_path;                                         /// Path of the file of the document (empty if there is none).
+    bool m_modified {false};                                 /// Presence of unsaved changes.
     std::vector<PCResult> m_results;                         /// Results recorded for the current document.
 };

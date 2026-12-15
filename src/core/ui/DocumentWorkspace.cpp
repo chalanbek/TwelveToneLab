@@ -55,16 +55,35 @@ void DocumentWorkspace::perform(std::unique_ptr<PCAction> action){
     const size_t count = m_context.getResults().size();
     if(m_history.execute(std::move(action)) && m_context.getResults().size() > count)
         m_resultsPanel->addResult(m_context.getResults().back());
+    updateModified();
 }
 
 void DocumentWorkspace::undo(){
     m_descriptionEditor->hide();
-    if(m_history.undo()) rebuildViews();
+    if(m_history.undo()){
+        rebuildViews();
+        updateModified();
+    }
 }
 
 void DocumentWorkspace::redo(){
     m_descriptionEditor->hide();
-    if(m_history.redo()) rebuildViews();
+    if(m_history.redo()){
+        rebuildViews();
+        updateModified();
+    }
+}
+
+void DocumentWorkspace::markSaved(){
+    m_history.markClean();
+    updateModified();
+}
+
+void DocumentWorkspace::updateModified(){
+    const bool modified = !m_history.isClean();
+    if(modified == m_context.isModified()) return;
+    m_context.setModified(modified);
+    emit modifiedChanged(modified);
 }
 
 void DocumentWorkspace::rebuildViews(){

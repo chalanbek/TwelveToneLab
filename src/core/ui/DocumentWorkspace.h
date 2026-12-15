@@ -22,10 +22,14 @@ public:
 
     void undo();
     void redo();
+    void markSaved();
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);
     void setResultsPanelVisible(bool visible);
+
+signals:
+    void modifiedChanged(bool modified);
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -35,6 +39,7 @@ private:
     void perform(std::unique_ptr<PCAction> action);
     void createResultsPanel();
     void rebuildViews();
+    void updateModified();
 
     Ui_DocumentWorkspace *ui;
 

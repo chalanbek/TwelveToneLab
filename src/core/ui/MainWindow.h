@@ -2,15 +2,19 @@
 
 #include <QMainWindow>
 #include <QString>
+#include <functional>
+#include <vector>
 
 class Ui_MainWindow;
 class MainMenuBar;
 class HelpOverlay;
 class ZoomView;
 class InputOverlay;
+class ConfirmOverlay;
 class PCCalcWidget;
 class DocumentWorkspace;
 class QResizeEvent;
+class QCloseEvent;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -20,10 +24,17 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
 
 private:
     int  addFileTab(const QString &title, const QString &path = QString());
     void closeFileTab(int index);
+
+    void removeFileTab(DocumentWorkspace *workspace);
+    void updateTabTitle(DocumentWorkspace *workspace);
+    bool saveWorkspace(DocumentWorkspace *workspace);
+    void resolveUnsaved(std::vector<DocumentWorkspace *> pending, std::function<void()> onResolved);
+    std::vector<DocumentWorkspace *> workspaces() const;
 
     void newFile();
     void openFile();
@@ -56,6 +67,8 @@ private:
     int m_untitledCounter = 0;
     ZoomView      *m_zoomView = nullptr;
     InputOverlay  *m_inputOverlay = nullptr;
+    ConfirmOverlay *m_confirmOverlay = nullptr;
+    bool           m_closeConfirmed = false;
     bool           m_leftPanelVisible = true;
     bool           m_rightPanelVisible = true;
     bool           m_resultsPanelVisible = true;

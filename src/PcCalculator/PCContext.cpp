@@ -185,3 +185,11 @@ void PCContext::setResultDescription(int index, const PCString &description){
 const std::vector<PCResult> &PCContext::getResults() const{
     return m_results;
 }
+
+void PCContext::setName(const PCString &name){ m_name = name; }
+const PCString &PCContext::getName() const{ return m_name; }
+void PCContext::setPath(const PCString &path){ m_path = path; }
+const PCString &PCContext::getPath() const{ return m_path; }
+bool PCContext::hasPath() const{ return !m_path.empty(); }
+void PCContext::setModified(bool modified){ m_modified = modified; }
+bool PCContext::isModified() const{ return m_modified; }

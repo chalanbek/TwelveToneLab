@@ -14,12 +14,16 @@ public:
     bool canUndo() const;
     bool canRedo() const;
     void clear();
+    void markClean();
+    bool isClean() const;
 
 private:
     void remember(std::unique_ptr<PCAction> action);
 
     PCContext &m_context;
     std::size_t m_limit;
+    long m_position = 0;
+    long m_cleanPosition = 0;
     std::deque<std::unique_ptr<PCAction>> m_done;
     std::deque<std::unique_ptr<PCAction>> m_undone;
 };

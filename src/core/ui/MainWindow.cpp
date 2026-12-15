@@ -5,13 +5,16 @@
 #include "HelpOverlay.h"
 #include "ZoomView.h"
 #include "InputOverlay.h"
+#include "ConfirmOverlay.h"
 #include "PcCalculator/ui/PCCalcWidget.h"
 #include "core/defines.h"
 #include "PcCalculator/ForteTable.h"
 #include "PcCalculator/PCSetClass.h"
 
 #include <QFile>
+#include <algorithm>
 #include <QIODevice>
+#include <QCloseEvent>
 #include <QResizeEvent>
 #include <QStackedWidget>
 #include <QString>
@@ -154,6 +157,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     m_inputOverlay = new InputOverlay(ui->centralwidget);
     connect(ui->fileTabs, &QTabBar::currentChanged, m_inputOverlay, &QWidget::hide);
+    m_confirmOverlay = new ConfirmOverlay(ui->centralwidget);
     connectSetMenu();
     connectEditMenu();
 
@@ -186,22 +190,99 @@ void MainWindow::resizeEvent(QResizeEvent *event){
     QMainWindow::resizeEvent(event);
     if(m_helpOverlay) m_helpOverlay->setGeometry(ui->centralwidget->rect());
     if(m_inputOverlay) m_inputOverlay->setGeometry(ui->centralwidget->rect());
+    if(m_confirmOverlay) m_confirmOverlay->setGeometry(ui->centralwidget->rect());
+}
+
+void MainWindow::closeEvent(QCloseEvent *event){
+    const std::vector<DocumentWorkspace *> all = workspaces();
+    const bool anyModified = std::any_of(all.begin(), all.end(), [](DocumentWorkspace *workspace){
+        return workspace->context()->isModified();
+    });
+    if(m_closeConfirmed || !anyModified){
+        event->accept();
+        return;
+    }
+    event->ignore();
+    if(m_confirmOverlay->isVisible()) return;
+    resolveUnsaved(all, [this]{
+        m_closeConfirmed = true;
+        close();
+    });
+}
+
+std::vector<DocumentWorkspace *> MainWindow::workspaces() const{
+    std::vector<DocumentWorkspace *> result;
+    for(int i = 0; i < ui->workspaceStack->count(); ++i)
+        if(auto *workspace = qobject_cast<DocumentWorkspace *>(ui->workspaceStack->widget(i)))
+            result.push_back(workspace);
+    return result;
 }
 
 int MainWindow::addFileTab(const QString &title, const QString &path){
-    Q_UNUSED(path)
-
     auto *workspace = new DocumentWorkspace(ui->workspaceStack);
+    workspace->context()->setName(title.toStdString());
+    workspace->context()->setPath(path.toStdString());
     applyPanelVisibility(workspace);
     ui->workspaceStack->addWidget(workspace);
+
+    connect(workspace, &DocumentWorkspace::modifiedChanged, this, [this, workspace]{
+        updateTabTitle(workspace);
+    });
 
     const int index = ui->fileTabs->addTab(title);
     ui->fileTabs->setCurrentIndex(index);
     return index;
 }
 
+void MainWindow::updateTabTitle(DocumentWorkspace *workspace){
+    const int index = ui->workspaceStack->indexOf(workspace);
+    if(index < 0) return;
+    const PCContext *context = workspace->context();
+    QString title = QString::fromStdString(context->getName());
+    if(context->isModified()) title += QLatin1Char('*');
+    ui->fileTabs->setTabText(index, title);
+}
+
 void MainWindow::closeFileTab(int index){
-    Q_UNUSED(index)
+    if(m_confirmOverlay->isVisible()) return;
+    auto *workspace = qobject_cast<DocumentWorkspace *>(ui->workspaceStack->widget(index));
+    if(!workspace) return;
+    resolveUnsaved({workspace}, [this, workspace]{ removeFileTab(workspace); });
+}
+
+void MainWindow::removeFileTab(DocumentWorkspace *workspace){
+    const int index = ui->workspaceStack->indexOf(workspace);
+    if(index < 0) return;
+    ui->workspaceStack->removeWidget(workspace);
+    ui->fileTabs->removeTab(index);
+    workspace->deleteLater();
+    if(ui->fileTabs->count() == 0) newFile();
+}
+
+void MainWindow::resolveUnsaved(std::vector<DocumentWorkspace *> pending, std::function<void()> onResolved){
+    while(!pending.empty() && !pending.front()->context()->isModified())
+        pending.erase(pending.begin());
+    if(pending.empty()){
+        onResolved();
+        return;
+    }
+
+    DocumentWorkspace *workspace = pending.front();
+    ui->fileTabs->setCurrentIndex(ui->workspaceStack->indexOf(workspace));
+    const QString name = QString::fromStdString(workspace->context()->getName());
+    m_confirmOverlay->open(tr("Несохранённые изменения"),
+                           tr("Сохранить изменения в «%1»?").arg(name),
+                           [this, workspace, pending, onResolved](ConfirmOverlay::Choice choice) mutable {
+        if(choice == ConfirmOverlay::Cancel) return;
+        if(choice == ConfirmOverlay::Save && !saveWorkspace(workspace)) return;
+        pending.erase(pending.begin());
+        resolveUnsaved(std::move(pending), std::move(onResolved));
+    });
+}
+
+bool MainWindow::saveWorkspace(DocumentWorkspace *workspace){
+    Q_UNUSED(workspace)
+    return false;
 }
 
 void MainWindow::newFile(){
