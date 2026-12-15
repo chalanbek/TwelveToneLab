@@ -15,6 +15,7 @@ class PCCalcWidget;
 class DocumentWorkspace;
 class QResizeEvent;
 class QCloseEvent;
+class QEvent;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -25,12 +26,15 @@ public:
 protected:
     void resizeEvent(QResizeEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     int  addFileTab(const QString &title, const QString &path = QString());
     void closeFileTab(int index);
 
     void removeFileTab(DocumentWorkspace *workspace);
+    void showCloseButtonOnly(int index);
+    void switchTab(int step);
     void updateTabTitle(DocumentWorkspace *workspace);
     bool saveWorkspace(DocumentWorkspace *workspace);
     void resolveUnsaved(std::vector<DocumentWorkspace *> pending, std::function<void()> onResolved);
@@ -73,4 +77,4 @@ private:
     bool           m_leftPanelVisible = true;
     bool           m_rightPanelVisible = true;
     bool           m_resultsPanelVisible = true;
-};  
+};

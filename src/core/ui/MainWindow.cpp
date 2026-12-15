@@ -20,6 +20,12 @@
 #include <algorithm>
 #include <QIODevice>
 #include <QCloseEvent>
+#include <QEvent>
+#include <QHoverEvent>
+#include <QKeySequence>
+#include <QMouseEvent>
+#include <QShortcut>
+#include <QToolButton>
 #include <QResizeEvent>
 #include <QStackedWidget>
 #include <QString>
@@ -180,6 +186,15 @@ MainWindow::MainWindow(QWidget *parent)
     ui->fileTabs->setDocumentMode(true);
     connect(ui->fileTabs, &QTabBar::currentChanged,
             ui->workspaceStack, &QStackedWidget::setCurrentIndex);
+    ui->fileTabs->setMouseTracking(true);
+    ui->fileTabs->installEventFilter(this);
+
+    auto addTabShortcut = [this](const QKeySequence &sequence, int step){
+        connect(new QShortcut(sequence, this), &QShortcut::activated, this, [this, step]{ switchTab(step); });
+    };
+    addTabShortcut(QKeySequence(Qt::CTRL | Qt::Key_Tab), 1);
+    addTabShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), -1);
+    addTabShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Backtab), -1);
 
     m_menuBar = new MainMenuBar(this);
     setMenuBar(m_menuBar);
@@ -274,8 +289,54 @@ int MainWindow::addFileTab(const QString &title, const QString &path){
     });
 
     const int index = ui->fileTabs->addTab(title);
+
+    auto *closeButton = new QToolButton(ui->fileTabs);
+    closeButton->setObjectName(QStringLiteral("tabCloseButton"));
+    closeButton->setText(QStringLiteral("\u2715"));
+    closeButton->setToolTip(tr("Закрыть вкладку"));
+    closeButton->setFixedSize(20, 20);
+    closeButton->setCursor(Qt::PointingHandCursor);
+    closeButton->setFocusPolicy(Qt::NoFocus);
+    ui->fileTabs->setTabButton(index, QTabBar::RightSide, closeButton);
+    closeButton->hide();
+    connect(closeButton, &QToolButton::clicked, this, [this, workspace]{
+        closeFileTab(ui->workspaceStack->indexOf(workspace));
+    });
+
     ui->fileTabs->setCurrentIndex(index);
     return index;
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event){
+    if(watched == ui->fileTabs){
+        switch(event->type()){
+        case QEvent::MouseMove:
+            showCloseButtonOnly(ui->fileTabs->tabAt(static_cast<QMouseEvent *>(event)->position().toPoint()));
+            break;
+        case QEvent::HoverMove:
+            showCloseButtonOnly(ui->fileTabs->tabAt(static_cast<QHoverEvent *>(event)->position().toPoint()));
+            break;
+        case QEvent::Leave:
+        case QEvent::HoverLeave:
+            showCloseButtonOnly(-1);
+            break;
+        default:
+            break;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::showCloseButtonOnly(int index){
+    for(int i = 0; i < ui->fileTabs->count(); ++i)
+        if(QWidget *button = ui->fileTabs->tabButton(i, QTabBar::RightSide))
+            button->setVisible(i == index);
+}
+
+void MainWindow::switchTab(int step){
+    const int count = ui->fileTabs->count();
+    if(count < 2 || m_confirmOverlay->isVisible()) return;
+    ui->fileTabs->setCurrentIndex((ui->fileTabs->currentIndex() + step + count) % count);
 }
 
 void MainWindow::updateTabTitle(DocumentWorkspace *workspace){
