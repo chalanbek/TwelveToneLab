@@ -12,6 +12,11 @@
 #include "PcCalculator/PCSetClass.h"
 
 #include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QSettings>
+#include <QStandardPaths>
 #include <algorithm>
 #include <QIODevice>
 #include <QCloseEvent>
@@ -122,6 +127,45 @@ QString forteTableHtml(int setSize)
 }
 }
 
+namespace {
+constexpr const char *kProjectSuffix = "ttan";
+
+QString chooseNewFilePath()
+{
+    const QString lastDirectoryKey = QStringLiteral("paths/lastDirectory");
+    QSettings settings;
+    const QString startDirectory = settings.value(
+        lastDirectoryKey,
+        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString();
+
+    QFileDialog dialog(nullptr, MainWindow::tr("Создать файл"), startDirectory);
+    dialog.setWindowModality(Qt::ApplicationModal);
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setFileMode(QFileDialog::AnyFile);
+    dialog.setNameFilter(MainWindow::tr("Проекты Twelve Tone Lab (*.ttan)"));
+    dialog.setDefaultSuffix(QString::fromLatin1(kProjectSuffix));
+    dialog.setLabelText(QFileDialog::Accept, MainWindow::tr("Создать"));
+    dialog.selectFile(MainWindow::tr("Без названия"));
+    if(dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty()) return QString();
+
+    QString path = QFileInfo(dialog.selectedFiles().first()).absoluteFilePath();
+    if(QFileInfo(path).suffix().compare(QLatin1String(kProjectSuffix), Qt::CaseInsensitive) != 0){
+        path += QLatin1Char('.');
+        path += QLatin1String(kProjectSuffix);
+        if(QFileInfo::exists(path)){
+            const auto answer = QMessageBox::question(
+                nullptr, MainWindow::tr("Файл уже существует"),
+                MainWindow::tr("Файл «%1» уже существует. Заменить его?").arg(QFileInfo(path).fileName()),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            if(answer != QMessageBox::Yes) return QString();
+        }
+    }
+
+    settings.setValue(lastDirectoryKey, QFileInfo(path).absolutePath());
+    return path;
+}
+}
+
 MainWindow::MainWindow(QWidget *parent)
 : QMainWindow(parent), ui(new Ui_MainWindow){
     Q_INIT_RESOURCE(core_resources);
@@ -179,7 +223,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::zoomOutRequested,    this, [this]{ m_zoomView->zoomOut(); });
     connect(m_menuBar, &MainMenuBar::zoomResetRequested,  this, [this]{ m_zoomView->resetZoom(); });
     connect(m_menuBar, &MainMenuBar::fullScreenRequested, this, &MainWindow::toggleFullScreen);
-    newFile();
+    newUntitledFile();
 }
 
 MainWindow::~MainWindow(){
@@ -256,7 +300,7 @@ void MainWindow::removeFileTab(DocumentWorkspace *workspace){
     ui->workspaceStack->removeWidget(workspace);
     ui->fileTabs->removeTab(index);
     workspace->deleteLater();
-    if(ui->fileTabs->count() == 0) newFile();
+    if(ui->fileTabs->count() == 0) newUntitledFile();
 }
 
 void MainWindow::resolveUnsaved(std::vector<DocumentWorkspace *> pending, std::function<void()> onResolved){
@@ -286,6 +330,20 @@ bool MainWindow::saveWorkspace(DocumentWorkspace *workspace){
 }
 
 void MainWindow::newFile(){
+    if(m_confirmOverlay->isVisible()) return;
+
+    const QString path = chooseNewFilePath();
+    if(path.isEmpty()) return;
+
+    for(DocumentWorkspace *workspace : workspaces()){
+        if(workspace->context()->getPath() != path.toStdString()) continue;
+        ui->fileTabs->setCurrentIndex(ui->workspaceStack->indexOf(workspace));
+        return;
+    }
+    addFileTab(QFileInfo(path).fileName(), path);
+}
+
+void MainWindow::newUntitledFile(){
     addFileTab(tr("Без названия %1").arg(++m_untitledCounter));
 }
 

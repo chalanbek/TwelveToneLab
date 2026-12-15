@@ -37,6 +37,7 @@ private:
     std::vector<DocumentWorkspace *> workspaces() const;
 
     void newFile();
+    void newUntitledFile();
     void openFile();
     void saveCurrentFile();
     void saveCurrentFileAs();
@@ -72,4 +73,4 @@ private:
     bool           m_leftPanelVisible = true;
     bool           m_rightPanelVisible = true;
     bool           m_resultsPanelVisible = true;
-};
+};  
