@@ -6,6 +6,8 @@
 #include "ZoomView.h"
 #include "InputOverlay.h"
 #include "ConfirmOverlay.h"
+#include "HomePage.h"
+#include "core/RecentFiles.h"
 #include "PcCalculator/ui/PCCalcWidget.h"
 #include "core/defines.h"
 #include "PcCalculator/ForteTable.h"
@@ -206,6 +208,13 @@ MainWindow::MainWindow(QWidget *parent)
     delete ui->mainLayout->replaceWidget(placeholder, m_zoomView);
     delete placeholder;
 
+    m_homePage = new HomePage(ui->centralwidget);
+    connect(m_homePage, &HomePage::newRequested,       this, &MainWindow::newFile);
+    connect(m_homePage, &HomePage::openRequested,      this, &MainWindow::openFile);
+    connect(m_homePage, &HomePage::recentRequested,    this, &MainWindow::openFileAt);
+    connect(m_homePage, &HomePage::helpRequested,      this, &MainWindow::showHelp);
+    connect(m_homePage, &HomePage::shortcutsRequested, this, &MainWindow::showShortcuts);
+
     m_helpOverlay = new HelpOverlay(ui->centralwidget);
     m_helpOverlay->setFilterItems(filterItems());
 
@@ -238,7 +247,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::zoomOutRequested,    this, [this]{ m_zoomView->zoomOut(); });
     connect(m_menuBar, &MainMenuBar::zoomResetRequested,  this, [this]{ m_zoomView->resetZoom(); });
     connect(m_menuBar, &MainMenuBar::fullScreenRequested, this, &MainWindow::toggleFullScreen);
-    newUntitledFile();
+    updateHomeVisibility();
 }
 
 MainWindow::~MainWindow(){
@@ -247,6 +256,7 @@ MainWindow::~MainWindow(){
 
 void MainWindow::resizeEvent(QResizeEvent *event){
     QMainWindow::resizeEvent(event);
+    if(m_homePage) m_homePage->setGeometry(ui->centralwidget->rect());
     if(m_helpOverlay) m_helpOverlay->setGeometry(ui->centralwidget->rect());
     if(m_inputOverlay) m_inputOverlay->setGeometry(ui->centralwidget->rect());
     if(m_confirmOverlay) m_confirmOverlay->setGeometry(ui->centralwidget->rect());
@@ -304,6 +314,7 @@ int MainWindow::addFileTab(const QString &title, const QString &path){
     });
 
     ui->fileTabs->setCurrentIndex(index);
+    updateHomeVisibility();
     return index;
 }
 
@@ -361,7 +372,7 @@ void MainWindow::removeFileTab(DocumentWorkspace *workspace){
     ui->workspaceStack->removeWidget(workspace);
     ui->fileTabs->removeTab(index);
     workspace->deleteLater();
-    if(ui->fileTabs->count() == 0) newUntitledFile();
+    updateHomeVisibility();
 }
 
 void MainWindow::resolveUnsaved(std::vector<DocumentWorkspace *> pending, std::function<void()> onResolved){
@@ -395,17 +406,31 @@ void MainWindow::newFile(){
 
     const QString path = chooseNewFilePath();
     if(path.isEmpty()) return;
+    if(activateFile(path)) return;
 
+    addFileTab(QFileInfo(path).fileName(), path);
+    RecentFiles::add(path);
+}
+
+bool MainWindow::activateFile(const QString &path){
     for(DocumentWorkspace *workspace : workspaces()){
         if(workspace->context()->getPath() != path.toStdString()) continue;
         ui->fileTabs->setCurrentIndex(ui->workspaceStack->indexOf(workspace));
-        return;
+        return true;
     }
-    addFileTab(QFileInfo(path).fileName(), path);
+    return false;
 }
 
-void MainWindow::newUntitledFile(){
-    addFileTab(tr("Без названия %1").arg(++m_untitledCounter));
+void MainWindow::openFileAt(const QString &path){
+    if(activateFile(path)) return;
+}
+
+void MainWindow::updateHomeVisibility(){
+    const bool empty = ui->fileTabs->count() == 0;
+    if(empty) m_homePage->refreshRecent();
+    m_homePage->setVisible(empty);
+    ui->fileTabs->setVisible(!empty);
+    m_zoomView->setVisible(!empty);
 }
 
 void MainWindow::openFile(){

@@ -11,6 +11,7 @@ class HelpOverlay;
 class ZoomView;
 class InputOverlay;
 class ConfirmOverlay;
+class HomePage;
 class PCCalcWidget;
 class DocumentWorkspace;
 class QResizeEvent;
@@ -41,7 +42,9 @@ private:
     std::vector<DocumentWorkspace *> workspaces() const;
 
     void newFile();
-    void newUntitledFile();
+    bool activateFile(const QString &path);
+    void openFileAt(const QString &path);
+    void updateHomeVisibility();
     void openFile();
     void saveCurrentFile();
     void saveCurrentFileAs();
@@ -69,7 +72,7 @@ private:
     HelpOverlay   *m_helpOverlay = nullptr;
     QString        m_helpMarkdown;
     int            m_helpFilterIndex = 0;
-    int m_untitledCounter = 0;
+    HomePage      *m_homePage = nullptr;
     ZoomView      *m_zoomView = nullptr;
     InputOverlay  *m_inputOverlay = nullptr;
     ConfirmOverlay *m_confirmOverlay = nullptr;

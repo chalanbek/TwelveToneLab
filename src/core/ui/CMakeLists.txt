@@ -7,6 +7,7 @@ add_library(core_ui STATIC
     ZoomView.h          ZoomView.cpp
     InputOverlay.h      InputOverlay.cpp
     ConfirmOverlay.h    ConfirmOverlay.cpp
+    HomePage.h          HomePage.cpp
 )
 
 add_library(my_project::core_ui ALIAS core_ui)
