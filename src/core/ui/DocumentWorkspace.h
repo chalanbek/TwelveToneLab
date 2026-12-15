@@ -1,6 +1,8 @@
 #pragma once
 #include <QWidget>
+#include <memory>
 #include "../../PcCalculator/PCContext.h"
+#include "core/CommandHistory.h"
 
 class Ui_DocumentWorkspace;
 class MainLeftBlock;
@@ -18,6 +20,9 @@ public:
     PCCalcWidget  *calcWidget() const;
     PCContext     *context();
 
+    void undo();
+    void redo();
+
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);
     void setResultsPanelVisible(bool visible);
@@ -27,10 +32,14 @@ protected:
 
 private:
     void updatePanelProportions();
+    void perform(std::unique_ptr<PCAction> action);
+    void createResultsPanel();
+    void rebuildViews();
 
     Ui_DocumentWorkspace *ui;
 
     PCContext      m_context;
+    CommandHistory m_history{m_context};
     MainLeftBlock *m_leftBlock          = nullptr;
     PCCalcWidget  *m_calcWidget         = nullptr;
     ResultsPanel  *m_resultsPanel       = nullptr;

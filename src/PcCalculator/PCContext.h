@@ -54,6 +54,14 @@ public:
     const PCResult *addResult();
 
     /**
+     * @brief Inserts an already existing result into the results list at the given position.
+     * Nothing happens if the index is out of the range [0; size of the list].
+     * @param index Index the inserted result should have.
+     * @param result Result to insert.
+     */
+    void insertResult(int index, const PCResult &result);
+
+    /**
      * @brief Removes the result with the given index from the results list.
      * @param index Index of the result.
      */

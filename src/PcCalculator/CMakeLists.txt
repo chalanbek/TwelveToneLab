@@ -7,6 +7,7 @@ add_library(pc_calculator STATIC
     PCContext.cpp PCContext.h
     PCMatrix.cpp PCMatrix.h
     PCResult.cpp PCResult.h
+    PCAction.cpp PCAction.h
     PCDefines.h
 )
 

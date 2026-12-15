@@ -37,6 +37,8 @@ private:
     void applyPanelVisibilityToAll();
     void toggleFullScreen();
     void connectSetMenu();
+    void connectEditMenu();
+    DocumentWorkspace *currentWorkspace() const;
     PCCalcWidget *currentCalcWidget() const;
     void askTransposition();
     void askForteNumber();

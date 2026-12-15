@@ -164,20 +164,22 @@ void MainMenuBar::buildEditMenu()
 {
     QMenu *menu = addMenu(tr("Правка"));
 
-    addItem(menu, tr("Отменить"), QKeySequence::Undo);
-    addItem(menu, tr("Повторить"), QKeySequence::Redo);
+    makeAction(menu, tr("Отменить"), QKeySequence::Undo, &MainMenuBar::undoRequested);
+    makeAction(menu, tr("Повторить"), QKeySequence::Redo, &MainMenuBar::redoRequested);
     menu->addSeparator();
 
     QMenu *copyMenu = menu->addMenu(tr("Копировать"));
-    addItem(copyMenu, tr("Нормальная форма"));
-    addItem(copyMenu, tr("Простая форма"));
-    addItem(copyMenu, tr("Номер Форте"));
-    addItem(copyMenu, tr("Вектор интервалов"));
+    const QStringList copyNames {
+        tr("Нормальная форма"), tr("Простая форма"), tr("Номер Форте"), tr("Вектор интервалов")
+    };
+    for(int field = 0; field < copyNames.size(); ++field)
+        connect(addItem(copyMenu, copyNames.at(field)), &QAction::triggered,
+                this, [this, field]{ emit copyRequested(field); });
 
-    addItem(menu, tr("Вставить ряд"), QKeySequence::Paste);
+    makeAction(menu, tr("Вставить ряд"), QKeySequence::Paste, &MainMenuBar::pasteRequested);
     menu->addSeparator();
 
-    addItem(menu, tr("Очистить ряд"));
+    makeAction(menu, tr("Очистить ряд"), QKeySequence(), &MainMenuBar::clearSetRequested);
     makeAction(menu, tr("Настройки…"), QKeySequence(QStringLiteral("Ctrl+,")), &MainMenuBar::settingsRequested);
 }
 

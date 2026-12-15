@@ -1,0 +1,90 @@
+#include "PCAction.h"
+#include "PCContext.h"
+
+namespace {
+bool validIndex(const PCContext &context, int index){
+    return index >= 0 && index < static_cast<int>(context.getResults().size());
+}
+}
+
+bool PCSetAction::execute(PCContext &context){
+    m_previousInput = context.getUserSetInput();
+    const PCString previousNumber = context.getUserForteNuberInput();
+    apply(context);
+    return context.getUserSetInput() != m_previousInput
+        || context.getUserForteNuberInput() != previousNumber;
+}
+
+void PCSetAction::cancel(PCContext &context){
+    context.processUserSetInput(m_previousInput);
+}
+
+ApplySetInputAction::ApplySetInputAction(const PCString &input) : m_input(input){}
+void ApplySetInputAction::apply(PCContext &context){ context.processUserSetInput(m_input); }
+
+ApplyForteNumberAction::ApplyForteNumberAction(const PCString &number) : m_number(number){}
+void ApplyForteNumberAction::apply(PCContext &context){ context.processUserNumberInput(m_number); }
+
+ApplyCheckBoxesAction::ApplyCheckBoxesAction(const PCVector &pcs) : m_pcs(pcs){}
+void ApplyCheckBoxesAction::apply(PCContext &context){ context.processUserCheckBoxesInput(m_pcs); }
+
+AddPcAction::AddPcAction(int pc) : m_pc(pc){}
+void AddPcAction::apply(PCContext &context){ context.addPc(m_pc); }
+
+RemovePcAction::RemovePcAction(int pc) : m_pc(pc){}
+void RemovePcAction::apply(PCContext &context){ context.removePc(m_pc); }
+
+TransposeAction::TransposeAction(int steps) : m_steps(steps % 12){}
+void TransposeAction::apply(PCContext &context){ context.transpose(m_steps); }
+
+void InvertAction::apply(PCContext &context){ context.invert(); }
+
+void ClearSetAction::apply(PCContext &context){ context.processUserSetInput(PCString()); }
+
+bool RecordResultAction::execute(PCContext &context){
+    return context.addResult() != nullptr;
+}
+
+void RecordResultAction::cancel(PCContext &context){
+    context.removeResult(static_cast<int>(context.getResults().size()) - 1);
+}
+
+DeleteResultAction::DeleteResultAction(int index) : m_index(index){}
+
+bool DeleteResultAction::execute(PCContext &context){
+    if(!validIndex(context, m_index)) return false;
+    m_removed = context.getResults()[static_cast<size_t>(m_index)];
+    context.removeResult(m_index);
+    return true;
+}
+
+void DeleteResultAction::cancel(PCContext &context){
+    if(m_removed) context.insertResult(m_index, *m_removed);
+}
+
+MoveResultAction::MoveResultAction(int from, int to) : m_from(from), m_to(to){}
+
+bool MoveResultAction::execute(PCContext &context){
+    if(m_from == m_to || !validIndex(context, m_from) || !validIndex(context, m_to)) return false;
+    context.moveResult(m_from, m_to);
+    return true;
+}
+
+void MoveResultAction::cancel(PCContext &context){
+    context.moveResult(m_to, m_from);
+}
+
+EditDescriptionAction::EditDescriptionAction(int index, const PCString &description)
+    : m_index(index), m_description(description){}
+
+bool EditDescriptionAction::execute(PCContext &context){
+    if(!validIndex(context, m_index)) return false;
+    m_previousDescription = context.getResults()[static_cast<size_t>(m_index)].getDesription();
+    if(m_previousDescription == m_description) return false;
+    context.setResultDescription(m_index, m_description);
+    return true;
+}
+
+void EditDescriptionAction::cancel(PCContext &context){
+    context.setResultDescription(m_index, m_previousDescription);
+}

@@ -6,6 +6,7 @@
 #include "../../PcCalculator/ui/ResultsPanel.h"
 
 #include <algorithm>
+#include <utility>
 
 DocumentWorkspace::DocumentWorkspace(QWidget *parent)
     : QWidget(parent), ui(new Ui_DocumentWorkspace)
@@ -18,30 +19,62 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
     m_calcWidget = new PCCalcWidget(&m_context, ui->rightPanel);
     ui->rightLayout->addWidget(m_calcWidget, 1);
 
-    m_resultsPanel = new ResultsPanel(ui->rightPanel);
+    createResultsPanel();
     ui->rightLayout->addWidget(m_resultsPanel, 0);
 
     m_descriptionEditor = new ResultDescriptionEditor(this);
 
-    connect(m_calcWidget, &PCCalcWidget::recordRequested, this, [this]{
-        if(const PCResult *result = m_context.addResult())
-            m_resultsPanel->addResult(*result);
+    m_calcWidget->setExecutor([this](std::unique_ptr<PCAction> action){
+        perform(std::move(action));
     });
+    connect(m_descriptionEditor, &ResultDescriptionEditor::saved, this,
+            [this](int index, const PCString &description){
+        perform(std::make_unique<EditDescriptionAction>(index, description));
+    });
+}
+
+void DocumentWorkspace::createResultsPanel(){
+    m_resultsPanel = new ResultsPanel(ui->rightPanel);
+    for(const PCResult &result : m_context.getResults())
+        m_resultsPanel->addResult(result);
+
     connect(m_resultsPanel, &ResultsPanel::deleteRequested, this, [this](int index){
-        m_context.removeResult(index);
+        perform(std::make_unique<DeleteResultAction>(index));
     });
     connect(m_resultsPanel, &ResultsPanel::moveRequested, this, [this](int from, int to){
-        m_context.moveResult(from, to);
+        perform(std::make_unique<MoveResultAction>(from, to));
     });
     connect(m_resultsPanel, &ResultsPanel::editRequested, this, [this](int index){
         const auto &results = m_context.getResults();
         if(index < 0 || index >= static_cast<int>(results.size())) return;
         m_descriptionEditor->open(index, results[static_cast<size_t>(index)].getDesription());
     });
-    connect(m_descriptionEditor, &ResultDescriptionEditor::saved, this,
-            [this](int index, const PCString &description){
-        m_context.setResultDescription(index, description);
-    });
+}
+
+void DocumentWorkspace::perform(std::unique_ptr<PCAction> action){
+    const size_t count = m_context.getResults().size();
+    if(m_history.execute(std::move(action)) && m_context.getResults().size() > count)
+        m_resultsPanel->addResult(m_context.getResults().back());
+}
+
+void DocumentWorkspace::undo(){
+    m_descriptionEditor->hide();
+    if(m_history.undo()) rebuildViews();
+}
+
+void DocumentWorkspace::redo(){
+    m_descriptionEditor->hide();
+    if(m_history.redo()) rebuildViews();
+}
+
+void DocumentWorkspace::rebuildViews(){
+    ResultsPanel *old = m_resultsPanel;
+    createResultsPanel();
+    m_resultsPanel->setVisible(!old->isHidden());
+    delete ui->rightLayout->replaceWidget(old, m_resultsPanel);
+    old->hide();
+    old->deleteLater();
+    m_calcWidget->refresh();
 }
 
 DocumentWorkspace::~DocumentWorkspace(){

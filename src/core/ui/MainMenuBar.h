@@ -46,6 +46,11 @@ signals:
     void supsetsRequested(int size);
     void matrixRequested(int type);
     void recordRequested();
+    void undoRequested();
+    void redoRequested();
+    void copyRequested(int field);
+    void pasteRequested();
+    void clearSetRequested();
 
 private:
     void buildFileMenu();

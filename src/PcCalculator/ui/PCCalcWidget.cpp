@@ -3,6 +3,8 @@
 #include "PCClockWidget.h"
 
 #include <QCheckBox>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -88,9 +90,7 @@ void PCCalcWidget::applyForteNumber(const QString &number){
 }
 
 void PCCalcWidget::invertSet(){
-    m_context->invert();
-    syncCheckBoxes();
-    updateTextFields();
+    perform(std::make_unique<InvertAction>());
 }
 
 void PCCalcWidget::selectSubsetSize(int size){
@@ -114,11 +114,62 @@ void PCCalcWidget::recordResult(){
     ui->pcsCheckboxRecordButton->click();
 }
 
+void PCCalcWidget::setExecutor(Executor executor){
+    m_executor = std::move(executor);
+}
+
+void PCCalcWidget::perform(std::unique_ptr<PCAction> action){
+    if(!m_executor) return;
+    m_executor(std::move(action));
+    if(auto *edit = qobject_cast<QLineEdit *>(focusWidget())) edit->clearFocus();
+    refresh();
+}
+
+void PCCalcWidget::refresh(){
+    syncCheckBoxes();
+    updateTextFields();
+}
+
+void PCCalcWidget::pasteSet(){
+    const QString text = QGuiApplication::clipboard()->text().simplified();
+    if(!text.isEmpty()) perform(std::make_unique<ApplySetInputAction>(text.toStdString()));
+}
+
+void PCCalcWidget::clearSet(){
+    perform(std::make_unique<ClearSetAction>());
+}
+
+void PCCalcWidget::copyToClipboard(CopyField field) const{
+    PCPitches pcs = m_context->getNormalForm();
+    if(pcs.size() == 0) return;
+
+    QString text;
+    switch(field){
+    case CopyField::NormalForm:
+        text = QString::fromStdString(pcs.toString());
+        break;
+    case CopyField::PrimeForm:
+        pcs.primalise();
+        text = QString::fromStdString(pcs.toString());
+        break;
+    case CopyField::ForteNumber:
+        if(!PCCalc::checkSetSize(static_cast<int>(pcs.size()))) return;
+        text = QString::fromStdString(m_context->getUserForteNuberInput());
+        break;
+    case CopyField::IcVector:
+        text = icVectorText(m_context->getIcVector());
+        break;
+    }
+    QGuiApplication::clipboard()->setText(text);
+}
+
 void PCCalcWidget::connectSignals(){
     connect(ui->userSetInputButton,         &QPushButton::clicked, this, &PCCalcWidget::userSetInputApply);
     connect(ui->userForteNumberInputButton, &QPushButton::clicked, this, &PCCalcWidget::userForteNumberInputApply);
     connect(ui->pcsCheckboxApplyButton,     &QPushButton::clicked, this, &PCCalcWidget::userPcsCheckboxApply);
-    connect(ui->pcsCheckboxRecordButton,    &QPushButton::clicked, this, &PCCalcWidget::recordRequested);
+    connect(ui->pcsCheckboxRecordButton,    &QPushButton::clicked, this, [this]{
+        if(m_executor) m_executor(std::make_unique<RecordResultAction>());
+    });
     connect(ui->pcsCheckboxClearButton,     &QPushButton::clicked, this, &PCCalcWidget::userPcsCheckboxClear);
 
     connect(ui->setInputLineEdit,         &QLineEdit::returnPressed, this, &PCCalcWidget::userSetInputApply);
@@ -146,9 +197,7 @@ void PCCalcWidget::syncCheckBoxes(){
 }
 
 void PCCalcWidget::rotateSet(int semitones){
-    m_context->transpose(semitones);
-    syncCheckBoxes();
-    updateTextFields();
+    perform(std::make_unique<TransposeAction>(semitones));
 }
 
 void PCCalcWidget::updateTextFields(){
@@ -181,20 +230,16 @@ void PCCalcWidget::updateRelatedSets(){
 
 void PCCalcWidget::userSetInputApply(){
     const QString text = ui->setInputLineEdit->text();
-    m_context->processUserSetInput(text.toStdString());
-    updateTextFields();
+    perform(std::make_unique<ApplySetInputAction>(text.toStdString()));
 }
 
 void PCCalcWidget::userForteNumberInputApply(){
     const QString text = ui->forteNumberInputLineEdit->text();
-    m_context->processUserNumberInput(text.toStdString());
-    updateTextFields();
+    perform(std::make_unique<ApplyForteNumberAction>(text.toStdString()));
 }
 
 void PCCalcWidget::userPcsCheckboxApply(){
-    const std::vector<int> pcs = checkedPcs();
-    m_context->processUserCheckBoxesInput(pcs);
-    updateTextFields();
+    perform(std::make_unique<ApplyCheckBoxesAction>(checkedPcs()));
 }
 
 void PCCalcWidget::userPcsCheckboxClear(){
@@ -223,11 +268,8 @@ void PCCalcWidget::onMatrixTypeChanged(int index){
 }
 
 void PCCalcWidget::onClockPcClicked(int pc){
-    if(m_context->contains(pc)) m_context->removePc(pc);
-    else m_context->addPc(pc);
-
-    syncCheckBoxes();
-    updateTextFields();
+    if(m_context->contains(pc)) perform(std::make_unique<RemovePcAction>(pc));
+    else perform(std::make_unique<AddPcAction>(pc));
 }
 
 void PCCalcWidget::populateMatrixTypes(){

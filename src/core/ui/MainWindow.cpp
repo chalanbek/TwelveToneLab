@@ -155,6 +155,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_inputOverlay = new InputOverlay(ui->centralwidget);
     connect(ui->fileTabs, &QTabBar::currentChanged, m_inputOverlay, &QWidget::hide);
     connectSetMenu();
+    connectEditMenu();
 
     connect(m_menuBar, &MainMenuBar::newRequested,       this, &MainWindow::newFile);
     connect(m_menuBar, &MainMenuBar::openRequested,      this, &MainWindow::openFile);
@@ -245,6 +246,29 @@ void MainWindow::applyPanelVisibilityToAll(){
 
 void MainWindow::toggleFullScreen(){
     setWindowState(windowState() ^ Qt::WindowFullScreen);
+}
+
+void MainWindow::connectEditMenu(){
+    connect(m_menuBar, &MainMenuBar::undoRequested, this, [this]{
+        if(DocumentWorkspace *workspace = currentWorkspace()) workspace->undo();
+    });
+    connect(m_menuBar, &MainMenuBar::redoRequested, this, [this]{
+        if(DocumentWorkspace *workspace = currentWorkspace()) workspace->redo();
+    });
+    connect(m_menuBar, &MainMenuBar::copyRequested, this, [this](int field){
+        if(PCCalcWidget *calc = currentCalcWidget())
+            calc->copyToClipboard(static_cast<PCCalcWidget::CopyField>(field));
+    });
+    connect(m_menuBar, &MainMenuBar::pasteRequested, this, [this]{
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->pasteSet();
+    });
+    connect(m_menuBar, &MainMenuBar::clearSetRequested, this, [this]{
+        if(PCCalcWidget *calc = currentCalcWidget()) calc->clearSet();
+    });
+}
+
+DocumentWorkspace *MainWindow::currentWorkspace() const{
+    return qobject_cast<DocumentWorkspace *>(ui->workspaceStack->currentWidget());
 }
 
 void MainWindow::connectSetMenu(){

@@ -159,6 +159,11 @@ const PCResult *PCContext::addResult(){
     return &m_results.back();
 }
 
+void PCContext::insertResult(int index, const PCResult &result){
+    if(index < 0 || index > static_cast<int>(m_results.size())) return;
+    m_results.insert(m_results.begin() + index, result);
+}
+
 void PCContext::removeResult(int index){
     if(index < 0 || index >= static_cast<int>(m_results.size())) return;
     m_results.erase(m_results.begin() + index);

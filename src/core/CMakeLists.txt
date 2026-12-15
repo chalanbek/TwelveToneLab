@@ -1,6 +1,7 @@
 add_library(core STATIC
     CommandLineOptions.cpp CommandLineOptions.h
-    logging.cpp logging.h
+    logging.cpp            logging.h
+    CommandHistory.cpp     CommandHistory.h
     defines.h
 )
 
