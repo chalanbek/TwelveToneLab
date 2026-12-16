@@ -311,11 +311,9 @@ HomePage::HomePage(QWidget *parent)
         "QLabel#homeTitle{font-size:30pt;font-weight:700;color:#e6e8ec;}"
         "QLabel#homeSubtitle{font-size:11pt;color:#8b93a1;}"
         "QLabel[sectionTitle=\"true\"]{color:#8b93a1;font-weight:600;font-size:9pt;}"
-        "QFrame#featureCard{background-color:rgba(28,31,38,200);border:1px solid #2a2e38;border-radius:12px;}"
-        "QLabel#featureGlyph{background-color:rgba(108,140,255,36);color:#6c8cff;border-radius:10px;"
-        "font-size:15pt;font-weight:600;}"
-        "QLabel#featureTitle{font-weight:600;font-size:10pt;}"
-        "QLabel#featureText{color:#8b93a1;font-size:9pt;}"
+        "QFrame#tipCard{background-color:rgba(28,31,38,200);border:1px solid #2a2e38;border-radius:12px;}"
+        "QFrame#tipAccent{background-color:#6c8cff;border:none;border-radius:1px;}"
+        "QLabel#tipText{font-size:10pt;color:#c9ced8;}"
         "QFrame#recentPanel{background-color:rgba(28,31,38,235);border:1px solid #2a2e38;border-radius:14px;}"
         "QLabel#recentTitle{font-size:13pt;font-weight:600;}"
         "QLabel#emptyTitle{font-size:12pt;font-weight:600;}"
@@ -373,45 +371,42 @@ QWidget *HomePage::buildLeftColumn(QWidget *parent)
     connect(openTile, &QPushButton::clicked, this, &HomePage::openRequested);
 
     layout->addSpacing(18);
-    auto *featuresTitle = new QLabel(tr("Возможности").toUpper(), column);
-    featuresTitle->setProperty("sectionTitle", true);
-    layout->addWidget(featuresTitle);
+    auto *tipTitle = new QLabel(tr("Знаете ли вы?").toUpper(), column);
+    tipTitle->setProperty("sectionTitle", true);
+    layout->addWidget(tipTitle);
 
-    struct Feature { QString glyph; QString title; QString text; };
-    const Feature features[] = {
-        {QStringLiteral("\u266F"), tr("Таблица Форта"),
-         tr("Все 208 классов множеств: простая форма, Z-пары и вектор интервалов.")},
-        {QStringLiteral("\u25A6"), tr("Матрицы"),
-         tr("Четыре типа матриц транспонирования и инверсии для любого ряда.")},
-        {QStringLiteral("\u2282"), tr("Подмножества и надмножества"),
-         tr("Все вложенные наборы и расширения от трихордов до нонахордов.")}
-    };
-    for(const Feature &feature : features){
-        auto *card = new QFrame(column);
-        card->setObjectName(QStringLiteral("featureCard"));
-        auto *cardLayout = new QHBoxLayout(card);
-        cardLayout->setContentsMargins(14, 12, 14, 12);
-        cardLayout->setSpacing(14);
+    auto *tipCard = new QFrame(column);
+    tipCard->setObjectName(QStringLiteral("tipCard"));
+    auto *tipRow = new QHBoxLayout(tipCard);
+    tipRow->setContentsMargins(16, 14, 12, 10);
+    tipRow->setSpacing(14);
 
-        auto *glyph = new QLabel(feature.glyph, card);
-        glyph->setObjectName(QStringLiteral("featureGlyph"));
-        glyph->setAlignment(Qt::AlignCenter);
-        glyph->setFixedSize(40, 40);
-        cardLayout->addWidget(glyph);
+    auto *accent = new QFrame(tipCard);
+    accent->setObjectName(QStringLiteral("tipAccent"));
+    accent->setFixedWidth(3);
+    tipRow->addWidget(accent);
 
-        auto *textLayout = new QVBoxLayout;
-        textLayout->setSpacing(2);
-        auto *featureTitle = new QLabel(feature.title, card);
-        featureTitle->setObjectName(QStringLiteral("featureTitle"));
-        auto *featureText = new QLabel(feature.text, card);
-        featureText->setObjectName(QStringLiteral("featureText"));
-        featureText->setWordWrap(true);
-        textLayout->addWidget(featureTitle);
-        textLayout->addWidget(featureText);
-        cardLayout->addLayout(textLayout, 1);
+    auto *tipColumn = new QVBoxLayout;
+    tipColumn->setSpacing(6);
+    m_tipLabel = new QLabel(tipCard);
+    m_tipLabel->setObjectName(QStringLiteral("tipText"));
+    m_tipLabel->setWordWrap(true);
+    m_tipLabel->setMinimumHeight(76);
+    m_tipLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    tipColumn->addWidget(m_tipLabel);
 
-        layout->addWidget(card);
-    }
+    auto *nextTip = new QPushButton(tr("Следующий совет"), tipCard);
+    nextTip->setObjectName(QStringLiteral("homeLink"));
+    nextTip->setCursor(Qt::PointingHandCursor);
+    auto *tipFooter = new QHBoxLayout;
+    tipFooter->addStretch(1);
+    tipFooter->addWidget(nextTip);
+    tipColumn->addLayout(tipFooter);
+    tipRow->addLayout(tipColumn, 1);
+
+    layout->addWidget(tipCard);
+    connect(nextTip, &QPushButton::clicked, this, [this]{ showTip(m_tipIndex + 1); });
+    showTip(QDate::currentDate().dayOfYear());
 
     layout->addStretch(1);
 
@@ -495,6 +490,24 @@ QWidget *HomePage::buildEmptyState(QWidget *parent)
     layout->addWidget(title);
     layout->addWidget(text);
     return state;
+}
+
+void HomePage::showTip(int index)
+{
+    const QStringList tips {
+        tr("Всего существует 208 классов множеств Форта: от трихордов до нонахордов."),
+        tr("Z-родственные наборы, например 4-Z15 и 4-Z29, имеют одинаковый вектор интервалов, "
+           "но не переходят друг в друга ни транспозицией, ни инверсией."),
+        tr("Вектор интервалов показывает, сколько раз в наборе встречается каждый из шести "
+           "интервальных классов, от 1 до 6."),
+        tr("Простая форма — самая компактная запись набора, начинающаяся с нуля. "
+           "Транспозиция и инверсия не меняют класс множества."),
+        tr("Нормальная форма — самое плотное расположение набора в пределах октавы."),
+        tr("Увеличенное трезвучие 0 4 8 совпадает с самим собой при транспозиции на 4 и на 8 полутонов.")
+    };
+    const int count = static_cast<int>(tips.size());
+    m_tipIndex = ((index % count) + count) % count;
+    m_tipLabel->setText(tips.at(m_tipIndex));
 }
 
 void HomePage::refreshRecent()

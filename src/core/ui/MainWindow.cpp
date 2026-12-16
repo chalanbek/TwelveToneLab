@@ -7,7 +7,6 @@
 #include "InputOverlay.h"
 #include "ConfirmOverlay.h"
 #include "HomePage.h"
-#include "core/RecentFiles.h"
 #include "PcCalculator/ui/PCCalcWidget.h"
 #include "core/defines.h"
 #include "PcCalculator/ForteTable.h"
@@ -409,7 +408,6 @@ void MainWindow::newFile(){
     if(activateFile(path)) return;
 
     addFileTab(QFileInfo(path).fileName(), path);
-    RecentFiles::add(path);
 }
 
 bool MainWindow::activateFile(const QString &path){

@@ -1,6 +1,7 @@
 #pragma once
 #include <QWidget>
 
+class QLabel;
 class QPushButton;
 class QVBoxLayout;
 
@@ -25,8 +26,11 @@ private:
     QWidget *buildLeftColumn(QWidget *parent);
     QWidget *buildRecentPanel(QWidget *parent);
     QWidget *buildEmptyState(QWidget *parent);
+    void showTip(int index);
 
     QWidget *m_recentContainer = nullptr;
     QVBoxLayout *m_recentLayout = nullptr;
     QPushButton *m_clearButton = nullptr;
+    QLabel *m_tipLabel = nullptr;
+    int m_tipIndex = 0;
 };
