@@ -572,8 +572,8 @@ void MainWindow::showShortcuts(){
 
 void MainWindow::showAbout(){
     const QString html = QStringLiteral("<b>%1</b><br>%2<br><br>%3<br><br>%4<br>Qt %5")
-        .arg(QString::fromUtf8(potomPridumayu::appName),
-             tr("Версия %1").arg(QString::fromUtf8(potomPridumayu::version)),
+        .arg(QString::fromUtf8(TwelveToneLab::appName),
+             tr("Версия %1").arg(QString::fromUtf8(TwelveToneLab::version)),
              tr("Калькулятор звуковысотных классов на основе теории Аллена Форта."),
              tr("Курсовая работа по дисциплине «Конструирование программного обеспечения»."),
              QString::fromUtf8(qVersion()));

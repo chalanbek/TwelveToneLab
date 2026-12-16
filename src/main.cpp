@@ -8,18 +8,18 @@
 #include "main.h"
 
 int main(int argc, char *argv[]){
-    QCoreApplication::setApplicationName(potomPridumayu::appName);
-    QCoreApplication::setOrganizationName(potomPridumayu::orgName);
-    QCoreApplication::setApplicationVersion(potomPridumayu::version);
+    QCoreApplication::setApplicationName(TwelveToneLab::appName);
+    QCoreApplication::setOrganizationName(TwelveToneLab::orgName);
+    QCoreApplication::setApplicationVersion(TwelveToneLab::version);
 
-    QGuiApplication::setApplicationDisplayName(potomPridumayu::appName);
-    QGuiApplication::setDesktopFileName(potomPridumayu::appName);
+    QGuiApplication::setApplicationDisplayName(TwelveToneLab::appName);
+    QGuiApplication::setDesktopFileName(TwelveToneLab::appName);
 
     QApplication app(argc, argv);
     
 
     MainWindow w;
     w.show();
-    w.setObjectName(potomPridumayu::appName);
+    w.setObjectName(TwelveToneLab::appName);
     return app.exec();
 }
