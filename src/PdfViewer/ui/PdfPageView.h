@@ -13,6 +13,7 @@ public:
     explicit PdfPageView(QWidget *parent = nullptr);
 
     bool load(const QString &path);
+    void unload();
     bool hasDocument() const;
     int pageCount() const;
     int currentPage() const;
@@ -30,6 +31,9 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     void scrollContentsBy(int dx, int dy) override;
     void wheelEvent(QWheelEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
 
 private:
     struct Anchor {
@@ -50,4 +54,6 @@ private:
     QMap<int, QImage> m_cache;
     QSizeF m_contentSize;
     qreal m_zoom = 1.0;
+    QPointF m_dragPosition;
+    Qt::MouseButton m_dragButton = Qt::NoButton;
 };

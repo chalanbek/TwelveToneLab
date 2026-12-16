@@ -13,6 +13,7 @@ public:
     bool load(const QString &path);
 
 private:
+    void unload();
     void updateControls();
 
     PdfPageView *m_view = nullptr;
@@ -21,4 +22,5 @@ private:
     QPushButton *m_zoomOutButton = nullptr;
     QPushButton *m_zoomResetButton = nullptr;
     QPushButton *m_zoomInButton = nullptr;
+    QPushButton *m_closeButton = nullptr;
 };

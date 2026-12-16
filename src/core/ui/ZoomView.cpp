@@ -1,10 +1,12 @@
 #include "ZoomView.h"
 
+#include <QApplication>
 #include <QEvent>
 #include <QGraphicsProxyWidget>
 #include <QGraphicsScene>
 #include <QPainter>
 #include <QTimer>
+#include <QWheelEvent>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -54,6 +56,25 @@ bool ZoomView::eventFilter(QObject *watched, QEvent *event){
     if(event->type() == QEvent::LayoutRequest)
         QTimer::singleShot(0, this, [this]{ updateContentGeometry(); });
     return QGraphicsView::eventFilter(watched, event);
+}
+
+void ZoomView::wheelEvent(QWheelEvent *event){
+    const QPointF scenePos = mapToScene(event->position().toPoint());
+    if(scene()->itemAt(scenePos, transform()) != m_proxy){
+        QGraphicsView::wheelEvent(event);
+        return;
+    }
+
+    QWidget *content = m_proxy->widget();
+    const QPointF contentPos = m_proxy->mapFromScene(scenePos);
+    QWidget *target = content->childAt(contentPos.toPoint());
+    if(!target) target = content;
+
+    QWheelEvent forwarded(target->mapFrom(content, contentPos), event->globalPosition(),
+                          event->pixelDelta(), event->angleDelta(), event->buttons(),
+                          event->modifiers(), event->phase(), event->inverted(), event->source());
+    QApplication::sendEvent(target, &forwarded);
+    event->setAccepted(forwarded.isAccepted());
 }
 
 void ZoomView::setZoomLevel(int level){

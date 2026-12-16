@@ -1,5 +1,6 @@
 #include "PdfPageView.h"
 
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPdfDocument>
 #include <QScrollBar>
@@ -54,9 +55,25 @@ bool PdfPageView::load(const QString &path){
     updateLayout();
     horizontalScrollBar()->setValue(0);
     verticalScrollBar()->setValue(0);
+    viewport()->setCursor(Qt::OpenHandCursor);
     viewport()->update();
     emit viewChanged();
     return true;
+}
+
+void PdfPageView::unload(){
+    if(!m_document) return;
+    delete m_document;
+    m_document = nullptr;
+    m_cache.clear();
+    m_zoom = 1.0;
+    m_dragButton = Qt::NoButton;
+    updateLayout();
+    horizontalScrollBar()->setRange(0, 0);
+    verticalScrollBar()->setRange(0, 0);
+    viewport()->unsetCursor();
+    viewport()->update();
+    emit viewChanged();
 }
 
 bool PdfPageView::hasDocument() const{
@@ -216,5 +233,39 @@ void PdfPageView::wheelEvent(QWheelEvent *event){
     const int delta = event->angleDelta().y();
     if(delta != 0)
         setZoom(m_zoom * std::pow(kZoomStep, delta / 120.0), event->position());
+    event->accept();
+}
+
+void PdfPageView::mousePressEvent(QMouseEvent *event){
+    const bool pans = event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton;
+    if(!m_document || !pans || m_dragButton != Qt::NoButton){
+        QAbstractScrollArea::mousePressEvent(event);
+        return;
+    }
+    m_dragButton = event->button();
+    m_dragPosition = event->position();
+    viewport()->setCursor(Qt::ClosedHandCursor);
+    event->accept();
+}
+
+void PdfPageView::mouseMoveEvent(QMouseEvent *event){
+    if(m_dragButton == Qt::NoButton){
+        QAbstractScrollArea::mouseMoveEvent(event);
+        return;
+    }
+    const QPoint delta = (event->position() - m_dragPosition).toPoint();
+    m_dragPosition += delta;
+    horizontalScrollBar()->setValue(horizontalScrollBar()->value() - delta.x());
+    verticalScrollBar()->setValue(verticalScrollBar()->value() - delta.y());
+    event->accept();
+}
+
+void PdfPageView::mouseReleaseEvent(QMouseEvent *event){
+    if(event->button() != m_dragButton){
+        QAbstractScrollArea::mouseReleaseEvent(event);
+        return;
+    }
+    m_dragButton = Qt::NoButton;
+    viewport()->setCursor(Qt::OpenHandCursor);
     event->accept();
 }

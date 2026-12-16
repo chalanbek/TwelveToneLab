@@ -34,6 +34,7 @@ PdfPanel::PdfPanel(QWidget *parent)
     m_zoomOutButton = makeButton(QStringLiteral("−"), tr("Уменьшить"), kButtonSize, this);
     m_zoomResetButton = makeButton(QString(), tr("По ширине панели"), kResetWidth, this);
     m_zoomInButton = makeButton(QStringLiteral("+"), tr("Увеличить"), kButtonSize, this);
+    m_closeButton = makeButton(QStringLiteral("✕"), tr("Закрыть PDF"), kButtonSize, this);
 
     auto *header = new QHBoxLayout;
     header->setSpacing(kSpacing);
@@ -42,6 +43,7 @@ PdfPanel::PdfPanel(QWidget *parent)
     header->addWidget(m_zoomOutButton);
     header->addWidget(m_zoomResetButton);
     header->addWidget(m_zoomInButton);
+    header->addWidget(m_closeButton);
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -52,6 +54,7 @@ PdfPanel::PdfPanel(QWidget *parent)
     connect(m_zoomOutButton, &QPushButton::clicked, m_view, &PdfPageView::zoomOut);
     connect(m_zoomResetButton, &QPushButton::clicked, m_view, &PdfPageView::resetZoom);
     connect(m_zoomInButton, &QPushButton::clicked, m_view, &PdfPageView::zoomIn);
+    connect(m_closeButton, &QPushButton::clicked, this, &PdfPanel::unload);
     connect(m_view, &PdfPageView::viewChanged, this, &PdfPanel::updateControls);
 
     updateControls();
@@ -65,10 +68,17 @@ bool PdfPanel::load(const QString &path){
     return true;
 }
 
+void PdfPanel::unload(){
+    m_nameLabel->clear();
+    m_nameLabel->setToolTip(QString());
+    m_view->unload();
+}
+
 void PdfPanel::updateControls(){
     const bool loaded = m_view->hasDocument();
     for(QWidget *widget : {static_cast<QWidget *>(m_pageLabel), static_cast<QWidget *>(m_zoomOutButton),
-                           static_cast<QWidget *>(m_zoomResetButton), static_cast<QWidget *>(m_zoomInButton)})
+                           static_cast<QWidget *>(m_zoomResetButton), static_cast<QWidget *>(m_zoomInButton),
+                           static_cast<QWidget *>(m_closeButton)})
         widget->setVisible(loaded);
     if(!loaded) return;
 
