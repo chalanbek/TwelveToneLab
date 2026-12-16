@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.14)
 cmake_policy(SET CMP0115 NEW)
 
-set(ProjectName TwleveToneLab)
+set(ProjectName TwelveToneLab)
 project(${ProjectName} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
