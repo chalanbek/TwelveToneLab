@@ -5,8 +5,34 @@
 #include "../../PcCalculator/ui/PCCalcWidget.h"
 #include "../../PcCalculator/ui/ResultsPanel.h"
 
+#include <QStringList>
 #include <algorithm>
 #include <utility>
+
+namespace {
+QString annotationText(const PCContext &context, PdfTool tool){
+    PCPitches pcs = context.getNormalForm();
+    if(pcs.size() == 0) return QString();
+
+    switch(tool){
+    case PdfTool::NormalForm:
+        return QString::fromStdString(pcs.toString());
+    case PdfTool::PrimeForm:
+        pcs.primalise();
+        return QString::fromStdString(pcs.toString());
+    case PdfTool::ForteNumber:
+        if(!PCCalc::checkSetSize(static_cast<int>(pcs.size()))) return QString();
+        return QString::fromStdString(context.getUserForteNuberInput());
+    case PdfTool::IcVector: {
+        QStringList parts;
+        for(int value : context.getIcVector()) parts << QString::number(value);
+        return QStringLiteral("<%1>").arg(parts.join(QStringLiteral(", ")));
+    }
+    default:
+        return QString();
+    }
+}
+}
 
 DocumentWorkspace::DocumentWorkspace(QWidget *parent)
     : QWidget(parent), ui(new Ui_DocumentWorkspace)
@@ -15,6 +41,9 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
 
     m_leftBlock = new MainLeftBlock(ui->leftPanel);
     ui->leftLayout->addWidget(m_leftBlock);
+    m_leftBlock->setPdfTextProvider([this](PdfTool tool){
+        return annotationText(m_context, tool);
+    });
 
     m_calcWidget = new PCCalcWidget(&m_context, ui->rightPanel);
     ui->rightLayout->addWidget(m_calcWidget, 1);

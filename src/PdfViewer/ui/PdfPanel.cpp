@@ -1,16 +1,19 @@
 #include "PdfPanel.h"
 #include "PdfPageView.h"
+#include "PdfToolBar.h"
 
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace {
 constexpr int kButtonSize = 28;
 constexpr int kResetWidth = 56;
 constexpr int kSpacing    = 8;
+constexpr int kHintTimeMs = 3000;
 
 QPushButton *makeButton(const QString &text, const QString &toolTip, int width, QWidget *parent){
     auto *button = new QPushButton(text, parent);
@@ -26,6 +29,15 @@ PdfPanel::PdfPanel(QWidget *parent)
     : QWidget(parent)
 {
     m_view = new PdfPageView(this);
+    m_toolBar = new PdfToolBar(this);
+
+    m_hintLabel = new QLabel(tr("Сначала задайте сет подходящего размера в калькуляторе"), this);
+    m_hintLabel->setWordWrap(true);
+    m_hintLabel->setStyleSheet(QStringLiteral("color: #ff7b7b;"));
+    m_hintLabel->hide();
+    m_hintTimer = new QTimer(this);
+    m_hintTimer->setSingleShot(true);
+    m_hintTimer->setInterval(kHintTimeMs);
 
     m_nameLabel = new QLabel(this);
     m_nameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -49,13 +61,23 @@ PdfPanel::PdfPanel(QWidget *parent)
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(kSpacing);
     root->addLayout(header);
-    root->addWidget(m_view, 1);
+    auto *body = new QHBoxLayout;
+    body->setSpacing(kSpacing);
+    body->addWidget(m_view, 1);
+    body->addWidget(m_toolBar);
+
+    root->addWidget(m_hintLabel);
+    root->addLayout(body, 1);
 
     connect(m_zoomOutButton, &QPushButton::clicked, m_view, &PdfPageView::zoomOut);
     connect(m_zoomResetButton, &QPushButton::clicked, m_view, &PdfPageView::resetZoom);
     connect(m_zoomInButton, &QPushButton::clicked, m_view, &PdfPageView::zoomIn);
     connect(m_closeButton, &QPushButton::clicked, this, &PdfPanel::unload);
     connect(m_view, &PdfPageView::viewChanged, this, &PdfPanel::updateControls);
+    connect(m_view, &PdfPageView::placementFailed, this, &PdfPanel::showHint);
+    connect(m_toolBar, &PdfToolBar::settingsChanged, this, &PdfPanel::applyToolSettings);
+    connect(m_hintTimer, &QTimer::timeout, m_hintLabel, &QWidget::hide);
+    applyToolSettings();
 
     updateControls();
 }
@@ -71,6 +93,7 @@ bool PdfPanel::load(const QString &path){
 void PdfPanel::unload(){
     m_nameLabel->clear();
     m_nameLabel->setToolTip(QString());
+    m_toolBar->reset();
     m_view->unload();
 }
 
@@ -78,10 +101,27 @@ void PdfPanel::updateControls(){
     const bool loaded = m_view->hasDocument();
     for(QWidget *widget : {static_cast<QWidget *>(m_pageLabel), static_cast<QWidget *>(m_zoomOutButton),
                            static_cast<QWidget *>(m_zoomResetButton), static_cast<QWidget *>(m_zoomInButton),
-                           static_cast<QWidget *>(m_closeButton)})
+                           static_cast<QWidget *>(m_closeButton), static_cast<QWidget *>(m_toolBar)})
         widget->setVisible(loaded);
     if(!loaded) return;
 
     m_pageLabel->setText(QStringLiteral("%1 / %2").arg(m_view->currentPage() + 1).arg(m_view->pageCount()));
     m_zoomResetButton->setText(QStringLiteral("%1%").arg(qRound(m_view->zoom() * 100)));
+}
+
+void PdfPanel::setTextProvider(std::function<QString(PdfTool)> provider){
+    m_view->setTextProvider(std::move(provider));
+}
+
+void PdfPanel::applyToolSettings(){
+    m_view->setTool(m_toolBar->tool());
+    m_view->setColor(m_toolBar->color());
+    m_view->setLineWidth(m_toolBar->lineWidth());
+    m_view->setFontSize(m_toolBar->fontSize());
+    m_hintLabel->hide();
+}
+
+void PdfPanel::showHint(){
+    m_hintLabel->show();
+    m_hintTimer->start();
 }

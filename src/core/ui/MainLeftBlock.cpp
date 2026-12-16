@@ -31,6 +31,10 @@ bool MainLeftBlock::openPdf(const QString &path){
     return true;
 }
 
+void MainLeftBlock::setPdfTextProvider(std::function<QString(PdfTool)> provider){
+    m_pdfPanel->setTextProvider(std::move(provider));
+}
+
 void MainLeftBlock::connectSignals(){
     connect(ui->leftPanelTabsButtonGroup, &QButtonGroup::idClicked,
             ui->stackedWidget, &QStackedWidget::setCurrentIndex);

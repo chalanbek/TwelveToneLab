@@ -16,6 +16,8 @@ constexpr qreal kMaxZoom        = 5.0;
 constexpr qreal kZoomStep       = 1.2;
 constexpr qreal kMaxImageSide   = 4000.0;
 constexpr int   kScrollStep     = 30;
+constexpr qreal kMinRectSide    = 4.0;
+constexpr qreal kPreviewOpacity = 0.5;
 
 constexpr const char *kScrollBarStyle = R"QSS(
 QScrollBar:vertical { background: #14161b; width: 10px; margin: 0; }
@@ -38,6 +40,7 @@ PdfPageView::PdfPageView(QWidget *parent)
     horizontalScrollBar()->setStyleSheet(QString::fromLatin1(kScrollBarStyle));
     verticalScrollBar()->setSingleStep(kScrollStep);
     horizontalScrollBar()->setSingleStep(kScrollStep);
+    viewport()->setMouseTracking(true);
 }
 
 bool PdfPageView::load(const QString &path){
@@ -51,11 +54,14 @@ bool PdfPageView::load(const QString &path){
     delete m_document;
     m_document = document;
     m_cache.clear();
+    m_annotations.clear();
+    m_draft.reset();
+    m_dragButton = Qt::NoButton;
     m_zoom = 1.0;
     updateLayout();
     horizontalScrollBar()->setValue(0);
     verticalScrollBar()->setValue(0);
-    viewport()->setCursor(Qt::OpenHandCursor);
+    updateCursor();
     viewport()->update();
     emit viewChanged();
     return true;
@@ -66,6 +72,8 @@ void PdfPageView::unload(){
     delete m_document;
     m_document = nullptr;
     m_cache.clear();
+    m_annotations.clear();
+    m_draft.reset();
     m_zoom = 1.0;
     m_dragButton = Qt::NoButton;
     updateLayout();
@@ -198,6 +206,8 @@ void PdfPageView::paintEvent(QPaintEvent *){
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     const qreal deviceScale = std::abs(p.deviceTransform().m11());
     const QRectF visible(viewport()->rect());
+    const std::optional<PdfAnnotation> preview =
+        m_hover && m_dragButton == Qt::NoButton ? textAt(*m_hover) : std::nullopt;
 
     for(int i = 0; i < static_cast<int>(m_pages.size()); ++i){
         const QRectF rect = pageRect(i);
@@ -209,6 +219,20 @@ void PdfPageView::paintEvent(QPaintEvent *){
         const QSize size = (rect.size() * std::min(deviceScale, limit)).toSize();
         p.fillRect(rect, Qt::white);
         p.drawImage(rect, pageImage(i, size));
+
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setClipRect(rect, Qt::IntersectClip);
+        p.translate(rect.topLeft());
+        p.scale(pageScale(i), pageScale(i));
+        for(const PdfAnnotation &annotation : m_annotations)
+            if(annotation.page == i) annotation.paint(p);
+        if(m_draft && m_draft->page == i) m_draft->paint(p);
+        if(preview && preview->page == i){
+            p.setOpacity(kPreviewOpacity);
+            preview->paint(p);
+        }
+        p.restore();
     }
 }
 
@@ -238,8 +262,22 @@ void PdfPageView::wheelEvent(QWheelEvent *event){
 
 void PdfPageView::mousePressEvent(QMouseEvent *event){
     const bool pans = event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton;
-    if(!m_document || !pans || m_dragButton != Qt::NoButton){
+    if(!m_document || !pans || m_dragButton != Qt::NoButton || m_draft){
         QAbstractScrollArea::mousePressEvent(event);
+        return;
+    }
+    if(event->button() == Qt::LeftButton && m_tool != PdfTool::Pan){
+        const int page = pageAt(event->position());
+        if(page >= 0){
+            const QPointF position = toPage(page, event->position());
+            if(m_tool == PdfTool::Rectangle){
+                m_draftOrigin = position;
+                m_draft = PdfAnnotation{PdfAnnotation::Type::Rectangle, page, QRectF(position, QSizeF()),
+                                        QString(), m_color, m_lineWidth};
+            }
+            else placeText(event->position());
+        }
+        event->accept();
         return;
     }
     m_dragButton = event->button();
@@ -249,6 +287,14 @@ void PdfPageView::mousePressEvent(QMouseEvent *event){
 }
 
 void PdfPageView::mouseMoveEvent(QMouseEvent *event){
+    m_hover = event->position();
+    if(m_tool != PdfTool::Pan && m_tool != PdfTool::Rectangle) viewport()->update();
+    if(m_draft){
+        m_draft->rect = QRectF(m_draftOrigin, toPage(m_draft->page, event->position())).normalized();
+        viewport()->update();
+        event->accept();
+        return;
+    }
     if(m_dragButton == Qt::NoButton){
         QAbstractScrollArea::mouseMoveEvent(event);
         return;
@@ -261,11 +307,97 @@ void PdfPageView::mouseMoveEvent(QMouseEvent *event){
 }
 
 void PdfPageView::mouseReleaseEvent(QMouseEvent *event){
+    if(m_draft && event->button() == Qt::LeftButton){
+        if(m_draft->rect.width() >= kMinRectSide && m_draft->rect.height() >= kMinRectSide)
+            m_annotations.push_back(*m_draft);
+        m_draft.reset();
+        viewport()->update();
+        event->accept();
+        return;
+    }
     if(event->button() != m_dragButton){
         QAbstractScrollArea::mouseReleaseEvent(event);
         return;
     }
     m_dragButton = Qt::NoButton;
-    viewport()->setCursor(Qt::OpenHandCursor);
+    updateCursor();
     event->accept();
+}
+
+void PdfPageView::setTextProvider(TextProvider provider){
+    m_textProvider = std::move(provider);
+}
+
+void PdfPageView::setTool(PdfTool tool){
+    m_tool = tool;
+    updateCursor();
+}
+
+void PdfPageView::setColor(const QColor &color){
+    m_color = color;
+}
+
+void PdfPageView::setLineWidth(int width){
+    m_lineWidth = width;
+}
+
+void PdfPageView::setFontSize(int size){
+    m_fontSize = size;
+}
+
+qreal PdfPageView::pageScale(int page) const{
+    return m_pages[static_cast<size_t>(page)].width() / pageSize(page).width();
+}
+
+int PdfPageView::pageAt(const QPointF &point) const{
+    for(int i = 0; i < static_cast<int>(m_pages.size()); ++i)
+        if(pageRect(i).contains(point)) return i;
+    return -1;
+}
+
+QPointF PdfPageView::toPage(int page, const QPointF &point) const{
+    const QPointF local = (point - pageRect(page).topLeft()) / pageScale(page);
+    const QSizeF size = pageSize(page);
+    return QPointF(std::clamp(local.x(), 0.0, size.width()),
+                   std::clamp(local.y(), 0.0, size.height()));
+}
+
+std::optional<PdfAnnotation> PdfPageView::textAt(const QPointF &point) const{
+    if(!m_document || !m_textProvider || m_tool == PdfTool::Pan || m_tool == PdfTool::Rectangle)
+        return std::nullopt;
+
+    const int page = pageAt(point);
+    if(page < 0) return std::nullopt;
+
+    const QString text = m_textProvider(m_tool);
+    if(text.isEmpty()) return std::nullopt;
+
+    QRectF rect = PdfAnnotation::textRect(toPage(page, point), text, m_fontSize);
+    const QSizeF size = pageSize(page);
+    rect.moveLeft(std::max(0.0, std::min(rect.left(), size.width() - rect.width())));
+    rect.moveTop(std::max(0.0, std::min(rect.top(), size.height() - rect.height())));
+    return PdfAnnotation{PdfAnnotation::Type::Text, page, rect, text, m_color, m_fontSize};
+}
+
+void PdfPageView::placeText(const QPointF &point){
+    const std::optional<PdfAnnotation> annotation = textAt(point);
+    if(!annotation){
+        emit placementFailed();
+        return;
+    }
+    m_annotations.push_back(*annotation);
+    viewport()->update();
+}
+
+bool PdfPageView::viewportEvent(QEvent *event){
+    if(event->type() == QEvent::Leave){
+        m_hover.reset();
+        viewport()->update();
+    }
+    return QAbstractScrollArea::viewportEvent(event);
+}
+
+void PdfPageView::updateCursor(){
+    if(!m_document) viewport()->unsetCursor();
+    else viewport()->setCursor(m_tool == PdfTool::Pan ? Qt::OpenHandCursor : Qt::CrossCursor);
 }

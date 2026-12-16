@@ -1,7 +1,11 @@
 #pragma once
 #include <QWidget>
+#include <functional>
+#include "PdfAnnotation.h"
 
 class PdfPageView;
+class PdfToolBar;
+class QTimer;
 class QLabel;
 class QPushButton;
 
@@ -11,12 +15,18 @@ public:
     explicit PdfPanel(QWidget *parent = nullptr);
 
     bool load(const QString &path);
+    void setTextProvider(std::function<QString(PdfTool)> provider);
 
 private:
     void unload();
     void updateControls();
+    void applyToolSettings();
+    void showHint();
 
     PdfPageView *m_view = nullptr;
+    PdfToolBar *m_toolBar = nullptr;
+    QLabel *m_hintLabel = nullptr;
+    QTimer *m_hintTimer = nullptr;
     QLabel *m_nameLabel = nullptr;
     QLabel *m_pageLabel = nullptr;
     QPushButton *m_zoomOutButton = nullptr;
