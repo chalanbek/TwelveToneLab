@@ -1,0 +1,220 @@
+#include "PdfPageView.h"
+
+#include <QPainter>
+#include <QPdfDocument>
+#include <QScrollBar>
+#include <QWheelEvent>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+constexpr qreal kPageMargin     = 12.0;
+constexpr qreal kPageSpacing    = 12.0;
+constexpr qreal kMinZoom        = 0.25;
+constexpr qreal kMaxZoom        = 5.0;
+constexpr qreal kZoomStep       = 1.2;
+constexpr qreal kMaxImageSide   = 4000.0;
+constexpr int   kScrollStep     = 30;
+
+constexpr const char *kScrollBarStyle = R"QSS(
+QScrollBar:vertical { background: #14161b; width: 10px; margin: 0; }
+QScrollBar:horizontal { background: #14161b; height: 10px; margin: 0; }
+QScrollBar::handle { background: #2a2e38; border-radius: 5px; }
+QScrollBar::handle:hover { background: #353b47; }
+QScrollBar::handle:vertical { min-height: 30px; }
+QScrollBar::handle:horizontal { min-width: 30px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+)QSS";
+}
+
+PdfPageView::PdfPageView(QWidget *parent)
+    : QAbstractScrollArea(parent)
+{
+    setFrameShape(QFrame::NoFrame);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    verticalScrollBar()->setStyleSheet(QString::fromLatin1(kScrollBarStyle));
+    horizontalScrollBar()->setStyleSheet(QString::fromLatin1(kScrollBarStyle));
+    verticalScrollBar()->setSingleStep(kScrollStep);
+    horizontalScrollBar()->setSingleStep(kScrollStep);
+}
+
+bool PdfPageView::load(const QString &path){
+    auto *document = new QPdfDocument(this);
+    document->load(path);
+    if(document->status() != QPdfDocument::Status::Ready || document->pageCount() <= 0){
+        delete document;
+        return false;
+    }
+
+    delete m_document;
+    m_document = document;
+    m_cache.clear();
+    m_zoom = 1.0;
+    updateLayout();
+    horizontalScrollBar()->setValue(0);
+    verticalScrollBar()->setValue(0);
+    viewport()->update();
+    emit viewChanged();
+    return true;
+}
+
+bool PdfPageView::hasDocument() const{
+    return m_document != nullptr;
+}
+
+int PdfPageView::pageCount() const{
+    return m_document ? m_document->pageCount() : 0;
+}
+
+int PdfPageView::currentPage() const{
+    if(m_pages.empty()) return -1;
+    return anchorAt(QRectF(viewport()->rect()).center()).page;
+}
+
+qreal PdfPageView::zoom() const{
+    return m_zoom;
+}
+
+void PdfPageView::zoomIn(){
+    setZoom(m_zoom * kZoomStep, QRectF(viewport()->rect()).center());
+}
+
+void PdfPageView::zoomOut(){
+    setZoom(m_zoom / kZoomStep, QRectF(viewport()->rect()).center());
+}
+
+void PdfPageView::resetZoom(){
+    setZoom(1.0, QRectF(viewport()->rect()).center());
+}
+
+QSizeF PdfPageView::pageSize(int page) const{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
+    return m_document->pagePointSize(page);
+#else
+    return m_document->pageSize(page);
+#endif
+}
+
+QRectF PdfPageView::pageRect(int page) const{
+    return m_pages[static_cast<size_t>(page)]
+        .translated(-horizontalScrollBar()->value(), -verticalScrollBar()->value());
+}
+
+PdfPageView::Anchor PdfPageView::anchorAt(const QPointF &point) const{
+    Anchor anchor;
+    if(m_pages.empty()) return anchor;
+
+    const int count = static_cast<int>(m_pages.size());
+    while(anchor.page < count - 1 && pageRect(anchor.page).bottom() + kPageSpacing / 2 < point.y())
+        ++anchor.page;
+
+    const QRectF rect = pageRect(anchor.page);
+    anchor.relative = QPointF((point.x() - rect.left()) / rect.width(),
+                              (point.y() - rect.top()) / rect.height());
+    return anchor;
+}
+
+void PdfPageView::scrollToAnchor(const Anchor &anchor, const QPointF &point){
+    if(m_pages.empty()) return;
+    const QRectF &rect = m_pages[static_cast<size_t>(anchor.page)];
+    horizontalScrollBar()->setValue(qRound(rect.left() + anchor.relative.x() * rect.width() - point.x()));
+    verticalScrollBar()->setValue(qRound(rect.top() + anchor.relative.y() * rect.height() - point.y()));
+}
+
+void PdfPageView::setZoom(qreal zoom, const QPointF &point){
+    const qreal clamped = std::clamp(zoom, kMinZoom, kMaxZoom);
+    if(!m_document || qFuzzyCompare(clamped, m_zoom)) return;
+
+    const Anchor anchor = anchorAt(point);
+    m_zoom = clamped;
+    updateLayout();
+    scrollToAnchor(anchor, point);
+    viewport()->update();
+    emit viewChanged();
+}
+
+void PdfPageView::updateLayout(){
+    m_pages.clear();
+    m_contentSize = QSizeF();
+    if(!m_document) return;
+
+    const int count = m_document->pageCount();
+    qreal widest = 1.0;
+    for(int i = 0; i < count; ++i) widest = std::max(widest, pageSize(i).width());
+
+    const qreal viewWidth = viewport()->width();
+    const qreal scale = std::max<qreal>(1.0, viewWidth - 2 * kPageMargin) / widest * m_zoom;
+    const qreal contentWidth = std::max(viewWidth, widest * scale + 2 * kPageMargin);
+
+    qreal y = kPageMargin;
+    for(int i = 0; i < count; ++i){
+        const QSizeF size = pageSize(i) * scale;
+        m_pages.emplace_back(QPointF((contentWidth - size.width()) / 2, y), size);
+        y += size.height() + kPageSpacing;
+    }
+    m_contentSize = QSizeF(contentWidth, y - kPageSpacing + kPageMargin);
+
+    horizontalScrollBar()->setPageStep(viewport()->width());
+    horizontalScrollBar()->setRange(0, std::max(0, static_cast<int>(std::ceil(contentWidth - viewWidth))));
+    verticalScrollBar()->setPageStep(viewport()->height());
+    verticalScrollBar()->setRange(0, std::max(0, static_cast<int>(std::ceil(m_contentSize.height() - viewport()->height()))));
+}
+
+QImage PdfPageView::pageImage(int page, const QSize &size){
+    QImage &image = m_cache[page];
+    if(image.size() != size) image = m_document->render(page, size);
+    return image;
+}
+
+void PdfPageView::paintEvent(QPaintEvent *){
+    QPainter p(viewport());
+    p.fillRect(viewport()->rect(), QColor(QStringLiteral("#14161b")));
+
+    if(!m_document){
+        p.setPen(QColor(QStringLiteral("#8b93a1")));
+        p.drawText(viewport()->rect().adjusted(16, 16, -16, -16), Qt::AlignCenter | Qt::TextWordWrap,
+                   tr("PDF не загружен\nФайл → Импорт → PDF…"));
+        return;
+    }
+
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    const qreal deviceScale = std::abs(p.deviceTransform().m11());
+    const QRectF visible(viewport()->rect());
+
+    for(int i = 0; i < static_cast<int>(m_pages.size()); ++i){
+        const QRectF rect = pageRect(i);
+        if(!rect.intersects(visible)){
+            m_cache.remove(i);
+            continue;
+        }
+        const qreal limit = kMaxImageSide / std::max(rect.width(), rect.height());
+        const QSize size = (rect.size() * std::min(deviceScale, limit)).toSize();
+        p.fillRect(rect, Qt::white);
+        p.drawImage(rect, pageImage(i, size));
+    }
+}
+
+void PdfPageView::resizeEvent(QResizeEvent *event){
+    QAbstractScrollArea::resizeEvent(event);
+    const Anchor anchor = anchorAt(QPointF(0, 0));
+    updateLayout();
+    scrollToAnchor(anchor, QPointF(0, 0));
+    emit viewChanged();
+}
+
+void PdfPageView::scrollContentsBy(int, int){
+    viewport()->update();
+    emit viewChanged();
+}
+
+void PdfPageView::wheelEvent(QWheelEvent *event){
+    if(!(event->modifiers() & Qt::ControlModifier)){
+        QAbstractScrollArea::wheelEvent(event);
+        return;
+    }
+    const int delta = event->angleDelta().y();
+    if(delta != 0)
+        setZoom(m_zoom * std::pow(kZoomStep, delta / 120.0), event->position());
+    event->accept();
+}

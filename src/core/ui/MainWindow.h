@@ -48,6 +48,7 @@ private:
     void openFile();
     void saveCurrentFile();
     void saveCurrentFileAs();
+    void importPdf();
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);

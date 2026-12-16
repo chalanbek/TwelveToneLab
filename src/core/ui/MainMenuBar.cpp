@@ -150,6 +150,10 @@ void MainMenuBar::buildFileMenu()
     m_saveAction = makeAction(menu, tr("Сохранить"), QKeySequence::Save, &MainMenuBar::saveRequested);
     makeAction(menu, tr("Сохранить как…"), QKeySequence::SaveAs, &MainMenuBar::saveAsRequested);
 
+    QMenu *importMenu = menu->addMenu(tr("Импорт"));
+    m_importPdfAction = makeAction(importMenu, tr("PDF…"), QKeySequence(QStringLiteral("Ctrl+I")),
+                                   &MainMenuBar::importPdfRequested);
+
     QMenu *exportMenu = menu->addMenu(tr("Экспорт"));
     addItem(exportMenu, tr("Результаты (CSV)"));
     addItem(exportMenu, tr("Результаты (PDF)"));
@@ -260,6 +264,7 @@ void MainMenuBar::buildViewMenu()
     connect(rightPanel, &QAction::toggled, this, &MainMenuBar::rightPanelToggled);
     connect(rightPanel, &QAction::toggled, resultsPanel, &QAction::setEnabled);
     connect(resultsPanel, &QAction::toggled, this, &MainMenuBar::resultsPanelToggled);
+    m_leftPanelAction = leftPanel;
     menu->addSeparator();
 
     QMenu *zoomMenu = menu->addMenu(tr("Масштаб"));
@@ -284,6 +289,16 @@ void MainMenuBar::buildHelpMenu()
 
     QAction *about = addItem(menu, tr("О программе"));
     connect(about, &QAction::triggered, this, &MainMenuBar::aboutRequested);
+}
+
+void MainMenuBar::showLeftPanel()
+{
+    m_leftPanelAction->setChecked(true);
+}
+
+void MainMenuBar::setImportEnabled(bool enabled)
+{
+    m_importPdfAction->setEnabled(enabled);
 }
 
 void MainMenuBar::setSaveEnabled(bool enabled)

@@ -13,9 +13,11 @@ public:
 
     QString shortcutsHtml() const;
     void setMatrixType(int type);
+    void showLeftPanel();
 
 public slots:
     void setSaveEnabled(bool enabled);
+    void setImportEnabled(bool enabled);
 
 signals:
     void newRequested();
@@ -23,6 +25,7 @@ signals:
     void saveRequested();
     void saveAsRequested();
     void exportRequested();
+    void importPdfRequested();
     void closeTabRequested();
     void settingsRequested();
     void exitRequested();
@@ -65,5 +68,7 @@ private:
                         void (MainMenuBar::*signal)());
 
     QAction *m_saveAction = nullptr;
+    QAction *m_importPdfAction = nullptr;
+    QAction *m_leftPanelAction = nullptr;
     QList<QAction *> m_matrixActions;
 };

@@ -1,5 +1,6 @@
 #include "MainLeftBlock.h"
 #include "ui_MainLeftBlock.h"
+#include "PdfViewer/ui/PdfPanel.h"
 
 #include <QButtonGroup>
 #include <QStackedWidget>
@@ -8,6 +9,9 @@ MainLeftBlock::MainLeftBlock(QWidget *parent)
     : QWidget(parent), ui(new Ui_MainLeftBlock)
 {
     ui->setupUi(this);
+
+    m_pdfPanel = new PdfPanel(ui->page1);
+    ui->page1Layout->addWidget(m_pdfPanel);
 
     ui->leftPanelTabsButtonGroup->setId(ui->btnPage1, 0);
     ui->leftPanelTabsButtonGroup->setId(ui->btnPage2, 1);
@@ -18,6 +22,13 @@ MainLeftBlock::MainLeftBlock(QWidget *parent)
 
 MainLeftBlock::~MainLeftBlock(){
     delete ui;
+}
+
+bool MainLeftBlock::openPdf(const QString &path){
+    if(!m_pdfPanel->load(path)) return false;
+    ui->btnPage1->setChecked(true);
+    ui->stackedWidget->setCurrentWidget(ui->page1);
+    return true;
 }
 
 void MainLeftBlock::connectSignals(){

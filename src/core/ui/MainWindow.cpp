@@ -2,6 +2,7 @@
 #include "ui_MainWindow.h"
 #include "MainMenuBar.h"
 #include "DocumentWorkspace.h"
+#include "MainLeftBlock.h"
 #include "HelpOverlay.h"
 #include "ZoomView.h"
 #include "InputOverlay.h"
@@ -232,6 +233,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::openRequested,      this, &MainWindow::openFile);
     connect(m_menuBar, &MainMenuBar::saveRequested,      this, &MainWindow::saveCurrentFile);
     connect(m_menuBar, &MainMenuBar::saveAsRequested,    this, &MainWindow::saveCurrentFileAs);
+    connect(m_menuBar, &MainMenuBar::importPdfRequested, this, &MainWindow::importPdf);
     connect(m_menuBar, &MainMenuBar::closeTabRequested,  this, [this]{
         closeFileTab(ui->fileTabs->currentIndex());
     });
@@ -429,6 +431,7 @@ void MainWindow::updateHomeVisibility(){
     m_homePage->setVisible(empty);
     ui->fileTabs->setVisible(!empty);
     m_zoomView->setVisible(!empty);
+    m_menuBar->setImportEnabled(!empty);
 }
 
 void MainWindow::openFile(){
@@ -438,6 +441,29 @@ void MainWindow::saveCurrentFile(){
 }
 
 void MainWindow::saveCurrentFileAs(){
+}
+
+void MainWindow::importPdf(){
+    DocumentWorkspace *workspace = currentWorkspace();
+    if(!workspace || m_confirmOverlay->isVisible()) return;
+
+    const QString directoryKey = QStringLiteral("paths/lastPdfDirectory");
+    QSettings settings;
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Импорт PDF"),
+        settings.value(directoryKey,
+                       QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString(),
+        tr("Документы PDF (*.pdf *.PDF)"));
+    if(path.isEmpty()) return;
+    settings.setValue(directoryKey, QFileInfo(path).absolutePath());
+
+    if(!workspace->leftBlock()->openPdf(path)){
+        QMessageBox::warning(this, tr("Импорт PDF"),
+                             tr("Не удалось открыть «%1». Файл повреждён, защищён паролем или не является PDF.")
+                                 .arg(QFileInfo(path).fileName()));
+        return;
+    }
+    m_menuBar->showLeftPanel();
 }
 
 void MainWindow::setLeftPanelVisible(bool visible){

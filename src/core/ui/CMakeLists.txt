@@ -36,6 +36,7 @@ target_link_libraries(core_ui
         Qt${QT_VERSION_MAJOR}::Core
     PRIVATE
         my_project::pc_calculator
+        my_project::pdf_viewer_ui
 )
 
 set_project_warnings(core_ui)
