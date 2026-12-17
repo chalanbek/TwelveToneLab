@@ -15,6 +15,7 @@ class HomePage;
 class PCCalcWidget;
 class DocumentWorkspace;
 class QResizeEvent;
+class QKeyEvent;
 class QCloseEvent;
 class QEvent;
 
@@ -27,6 +28,7 @@ public:
 protected:
     void resizeEvent(QResizeEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:

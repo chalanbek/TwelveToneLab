@@ -96,6 +96,11 @@ QFrame#rightPanel {
     border-radius: 14px;
 }
 
+QFrame#leftPanel[panelFocus="true"],
+QFrame#rightPanel[panelFocus="true"] {
+    border: 1px solid #6c8cff;
+}
+
 /* ---------- Вкладки файлов ---------- */
 QTabBar {
     background: transparent;

@@ -7,7 +7,9 @@
 #include "PdfViewer/ui/PdfPageView.h"
 #include "PdfViewer/ui/PdfPanel.h"
 
+#include <QApplication>
 #include <QStringList>
+#include <QStyle>
 #include <algorithm>
 #include <utility>
 
@@ -40,6 +42,7 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
     : QWidget(parent), ui(new Ui_DocumentWorkspace)
 {
     ui->setupUi(this);
+    qApp->installEventFilter(this);
 
     m_leftBlock = new MainLeftBlock(ui->leftPanel);
     ui->leftLayout->addWidget(m_leftBlock);
@@ -60,6 +63,37 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
             [this](int index, const PCString &description){
         perform(std::make_unique<EditDescriptionAction>(index, description));
     });
+}
+
+bool DocumentWorkspace::eventFilter(QObject *watched, QEvent *event){
+    if(event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick){
+        for(auto *widget = qobject_cast<QWidget *>(watched); widget; widget = widget->parentWidget()){
+            if(widget != ui->leftPanel && widget != ui->rightPanel) continue;
+            if(isAncestorOf(widget)) setFocusedPanel(static_cast<QFrame *>(widget));
+            break;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void DocumentWorkspace::setFocusedPanel(QFrame *panel){
+    if(panel == m_focusedPanel) return;
+
+    QWidget *focused = window()->focusWidget();
+    if(focused && m_focusedPanel && m_focusedPanel->isAncestorOf(focused)) focused->clearFocus();
+
+    QFrame *previous = m_focusedPanel;
+    m_focusedPanel = panel;
+    for(QFrame *frame : {previous, panel}){
+        if(!frame) continue;
+        frame->setProperty("panelFocus", frame == m_focusedPanel);
+        frame->style()->unpolish(frame);
+        frame->style()->polish(frame);
+    }
+}
+
+void DocumentWorkspace::clearPanelFocus(){
+    setFocusedPanel(nullptr);
 }
 
 void DocumentWorkspace::connectPdfPanel(){
@@ -173,11 +207,13 @@ PCContext *DocumentWorkspace::context(){
 
 void DocumentWorkspace::setLeftPanelVisible(bool visible){
     ui->leftPanel->setVisible(visible);
+    if(!visible && m_focusedPanel == ui->leftPanel) clearPanelFocus();
     updatePanelProportions();
 }
 
 void DocumentWorkspace::setRightPanelVisible(bool visible){
     ui->rightPanel->setVisible(visible);
+    if(!visible && m_focusedPanel == ui->rightPanel) clearPanelFocus();
     updatePanelProportions();
 }
 

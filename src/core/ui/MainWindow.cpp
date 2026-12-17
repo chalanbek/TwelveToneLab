@@ -23,6 +23,7 @@
 #include <QCloseEvent>
 #include <QEvent>
 #include <QHoverEvent>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QMouseEvent>
 #include <QShortcut>
@@ -260,6 +261,14 @@ void MainWindow::resizeEvent(QResizeEvent *event){
     if(m_helpOverlay) m_helpOverlay->setGeometry(ui->centralwidget->rect());
     if(m_inputOverlay) m_inputOverlay->setGeometry(ui->centralwidget->rect());
     if(m_confirmOverlay) m_confirmOverlay->setGeometry(ui->centralwidget->rect());
+}
+
+void MainWindow::keyPressEvent(QKeyEvent *event){
+    if(event->key() == Qt::Key_Escape){
+        if(DocumentWorkspace *workspace = currentWorkspace()) workspace->clearPanelFocus();
+        return;
+    }
+    QMainWindow::keyPressEvent(event);
 }
 
 void MainWindow::closeEvent(QCloseEvent *event){

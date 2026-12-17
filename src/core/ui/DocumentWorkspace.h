@@ -9,6 +9,7 @@ class MainLeftBlock;
 class PCCalcWidget;
 class ResultsPanel;
 class ResultDescriptionEditor;
+class QFrame;
 
 class DocumentWorkspace : public QWidget {
     Q_OBJECT
@@ -24,6 +25,7 @@ public:
     void redo();
     void markSaved();
     bool importPdf(const QString &path);
+    void clearPanelFocus();
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);
@@ -34,9 +36,11 @@ signals:
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void updatePanelProportions();
+    void setFocusedPanel(QFrame *panel);
     void perform(std::unique_ptr<PCAction> action);
     void createResultsPanel();
     void rebuildViews();
@@ -52,4 +56,5 @@ private:
     PCCalcWidget  *m_calcWidget         = nullptr;
     ResultsPanel  *m_resultsPanel       = nullptr;
     ResultDescriptionEditor *m_descriptionEditor = nullptr;
+    QFrame *m_focusedPanel = nullptr;
 };
