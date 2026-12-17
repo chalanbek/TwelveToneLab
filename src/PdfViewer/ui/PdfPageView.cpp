@@ -1,5 +1,9 @@
 #include "PdfPageView.h"
 
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileInfo>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPdfDocument>
@@ -41,6 +45,7 @@ PdfPageView::PdfPageView(QWidget *parent)
     verticalScrollBar()->setSingleStep(kScrollStep);
     horizontalScrollBar()->setSingleStep(kScrollStep);
     viewport()->setMouseTracking(true);
+    setAcceptDrops(true);
 }
 
 bool PdfPageView::canOpen(const QString &path){
@@ -210,7 +215,12 @@ void PdfPageView::paintEvent(QPaintEvent *){
     if(!m_document){
         p.setPen(QColor(QStringLiteral("#8b93a1")));
         p.drawText(viewport()->rect().adjusted(16, 16, -16, -16), Qt::AlignCenter | Qt::TextWordWrap,
-                   tr("PDF не загружен\nФайл → Импорт → PDF…"));
+                   tr("Перетащите PDF сюда\nили Файл → Импорт → PDF…"));
+        if(m_dropHighlighted){
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(QPen(QColor(QStringLiteral("#6c8cff")), 2, Qt::DashLine));
+            p.drawRoundedRect(QRectF(viewport()->rect()).adjusted(4, 4, -4, -4), 12, 12);
+        }
         return;
     }
 
@@ -410,4 +420,48 @@ bool PdfPageView::viewportEvent(QEvent *event){
 void PdfPageView::updateCursor(){
     if(!m_document) viewport()->unsetCursor();
     else viewport()->setCursor(m_tool == PdfTool::Pan ? Qt::OpenHandCursor : Qt::CrossCursor);
+}
+
+QString PdfPageView::droppedPath(const QDropEvent *event) const{
+    if(m_document || !event->mimeData()->hasUrls()) return QString();
+    const QList<QUrl> urls = event->mimeData()->urls();
+    if(urls.size() != 1 || !urls.first().isLocalFile()) return QString();
+    const QString path = urls.first().toLocalFile();
+    if(QFileInfo(path).suffix().compare(QStringLiteral("pdf"), Qt::CaseInsensitive) != 0) return QString();
+    return path;
+}
+
+void PdfPageView::setDropHighlighted(bool highlighted){
+    m_dropHighlighted = highlighted;
+    viewport()->update();
+}
+
+void PdfPageView::dragEnterEvent(QDragEnterEvent *event){
+    if(droppedPath(event).isEmpty()){
+        event->ignore();
+        return;
+    }
+    setDropHighlighted(true);
+    event->acceptProposedAction();
+}
+
+void PdfPageView::dragMoveEvent(QDragMoveEvent *event){
+    if(droppedPath(event).isEmpty()) event->ignore();
+    else event->acceptProposedAction();
+}
+
+void PdfPageView::dragLeaveEvent(QDragLeaveEvent *event){
+    setDropHighlighted(false);
+    event->accept();
+}
+
+void PdfPageView::dropEvent(QDropEvent *event){
+    const QString path = droppedPath(event);
+    setDropHighlighted(false);
+    if(path.isEmpty()){
+        event->ignore();
+        return;
+    }
+    event->acceptProposedAction();
+    emit fileDropped(path);
 }

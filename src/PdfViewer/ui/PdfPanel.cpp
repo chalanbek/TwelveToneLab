@@ -78,6 +78,7 @@ PdfPanel::PdfPanel(QWidget *parent)
         showHint(tr("Сначала задайте сет подходящего размера в калькуляторе"));
     });
     connect(m_view, &PdfPageView::annotationCreated, this, &PdfPanel::annotationCreated);
+    connect(m_view, &PdfPageView::fileDropped, this, &PdfPanel::fileDropped);
     connect(m_toolBar, &PdfToolBar::styleRequested, this, &PdfPanel::styleRequested);
     connect(m_toolBar, &PdfToolBar::toolChanged, this, [this]{
         m_view->setTool(m_toolBar->tool());
@@ -102,7 +103,7 @@ void PdfPanel::setState(const PdfState &state, const PdfStyle &style){
         m_nameLabel->setText(name);
         m_nameLabel->setToolTip(name);
         if(!loaded && !path.isEmpty())
-            showHint(tr("Не удалось открыть «%1»").arg(QFileInfo(path).fileName()));
+            showOpenError(path);
     }
 
     std::vector<PdfAnnotation> annotations;
@@ -142,4 +143,8 @@ bool PdfPanel::handleKey(int key){
 
 void PdfPanel::setShortcutsVisible(bool visible){
     m_toolBar->setShortcutsVisible(visible);
+}
+
+void PdfPanel::showOpenError(const QString &path){
+    showHint(tr("Не удалось открыть «%1»").arg(QFileInfo(path).fileName()));
 }

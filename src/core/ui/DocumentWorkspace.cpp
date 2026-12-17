@@ -116,6 +116,9 @@ void DocumentWorkspace::connectPdfPanel(){
     connect(panel, &PdfPanel::styleRequested, this, [this](const PdfStyle &style){
         perform(std::make_unique<SetPdfStyleAction>(style));
     });
+    connect(panel, &PdfPanel::fileDropped, this, [this, panel](const QString &path){
+        if(!importPdf(path)) panel->showOpenError(path);
+    });
     syncPdf();
 }
 

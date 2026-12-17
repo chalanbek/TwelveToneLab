@@ -16,11 +16,13 @@ public:
 
     void setState(const PdfState &state, const PdfStyle &style);
     bool handleKey(int key);
+    void showOpenError(const QString &path);
     void setShortcutsVisible(bool visible);
     void setTextProvider(std::function<QString(PdfTool)> provider);
 
 signals:
     void closeRequested();
+    void fileDropped(const QString &path);
     void annotationCreated(const PdfAnnotation &annotation);
     void styleRequested(const PdfStyle &style);
 

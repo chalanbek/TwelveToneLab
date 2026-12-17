@@ -40,11 +40,16 @@ signals:
     void viewChanged();
     void placementFailed();
     void annotationCreated(const PdfAnnotation &annotation);
+    void fileDropped(const QString &path);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool viewportEvent(QEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
     void scrollContentsBy(int dx, int dy) override;
     void wheelEvent(QWheelEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
@@ -70,12 +75,15 @@ private:
     std::optional<PdfAnnotation> textAt(const QPointF &point) const;
     void placeText(const QPointF &point);
     void updateCursor();
+    QString droppedPath(const QDropEvent *event) const;
+    void setDropHighlighted(bool highlighted);
 
     QPdfDocument *m_document = nullptr;
     std::vector<QRectF> m_pages;
     QMap<int, QImage> m_cache;
     QSizeF m_contentSize;
     qreal m_zoom = 1.0;
+    bool m_dropHighlighted = false;
     QPointF m_dragPosition;
     Qt::MouseButton m_dragButton = Qt::NoButton;
 

@@ -26,6 +26,7 @@ ZoomView::ZoomView(QWidget *content, QWidget *parent)
     setBackgroundBrush(QColor(QStringLiteral("#14161b")));
 
     content->setParent(nullptr);
+    content->setAcceptDrops(true);
     m_proxy = scene()->addWidget(content);
     content->installEventFilter(this);
     content->show();
