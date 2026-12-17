@@ -193,3 +193,10 @@ const PCString &PCContext::getPath() const{ return m_path; }
 bool PCContext::hasPath() const{ return !m_path.empty(); }
 void PCContext::setModified(bool modified){ m_modified = modified; }
 bool PCContext::isModified() const{ return m_modified; }
+
+const PdfState &PCContext::getPdf() const{ return m_pdf; }
+void PCContext::setPdf(const PdfState &pdf){ m_pdf = pdf; }
+void PCContext::addPdfMark(const PdfMark &mark){ m_pdf.marks.push_back(mark); }
+void PCContext::removeLastPdfMark(){ if(!m_pdf.marks.empty()) m_pdf.marks.pop_back(); }
+const PdfStyle &PCContext::getPdfStyle() const{ return m_pdfStyle; }
+void PCContext::setPdfStyle(const PdfStyle &style){ m_pdfStyle = style; }

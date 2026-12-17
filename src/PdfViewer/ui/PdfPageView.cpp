@@ -43,6 +43,17 @@ PdfPageView::PdfPageView(QWidget *parent)
     viewport()->setMouseTracking(true);
 }
 
+bool PdfPageView::canOpen(const QString &path){
+    QPdfDocument document;
+    document.load(path);
+    return document.status() == QPdfDocument::Status::Ready && document.pageCount() > 0;
+}
+
+void PdfPageView::setAnnotations(std::vector<PdfAnnotation> annotations){
+    m_annotations = std::move(annotations);
+    viewport()->update();
+}
+
 bool PdfPageView::load(const QString &path){
     auto *document = new QPdfDocument(this);
     document->load(path);
@@ -309,7 +320,7 @@ void PdfPageView::mouseMoveEvent(QMouseEvent *event){
 void PdfPageView::mouseReleaseEvent(QMouseEvent *event){
     if(m_draft && event->button() == Qt::LeftButton){
         if(m_draft->rect.width() >= kMinRectSide && m_draft->rect.height() >= kMinRectSide)
-            m_annotations.push_back(*m_draft);
+            emit annotationCreated(*m_draft);
         m_draft.reset();
         viewport()->update();
         event->accept();
@@ -385,8 +396,7 @@ void PdfPageView::placeText(const QPointF &point){
         emit placementFailed();
         return;
     }
-    m_annotations.push_back(*annotation);
-    viewport()->update();
+    emit annotationCreated(*annotation);
 }
 
 bool PdfPageView::viewportEvent(QEvent *event){

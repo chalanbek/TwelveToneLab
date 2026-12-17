@@ -24,15 +24,13 @@ MainLeftBlock::~MainLeftBlock(){
     delete ui;
 }
 
-bool MainLeftBlock::openPdf(const QString &path){
-    if(!m_pdfPanel->load(path)) return false;
-    ui->btnPage1->setChecked(true);
-    ui->stackedWidget->setCurrentWidget(ui->page1);
-    return true;
+PdfPanel *MainLeftBlock::pdfPanel() const{
+    return m_pdfPanel;
 }
 
-void MainLeftBlock::setPdfTextProvider(std::function<QString(PdfTool)> provider){
-    m_pdfPanel->setTextProvider(std::move(provider));
+void MainLeftBlock::showPdfPage(){
+    ui->btnPage1->setChecked(true);
+    ui->stackedWidget->setCurrentWidget(ui->page1);
 }
 
 void MainLeftBlock::connectSignals(){

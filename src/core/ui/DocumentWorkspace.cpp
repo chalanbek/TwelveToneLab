@@ -4,6 +4,8 @@
 #include "MainLeftBlock.h"
 #include "../../PcCalculator/ui/PCCalcWidget.h"
 #include "../../PcCalculator/ui/ResultsPanel.h"
+#include "PdfViewer/ui/PdfPageView.h"
+#include "PdfViewer/ui/PdfPanel.h"
 
 #include <QStringList>
 #include <algorithm>
@@ -41,9 +43,7 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
 
     m_leftBlock = new MainLeftBlock(ui->leftPanel);
     ui->leftLayout->addWidget(m_leftBlock);
-    m_leftBlock->setPdfTextProvider([this](PdfTool tool){
-        return annotationText(m_context, tool);
-    });
+    connectPdfPanel();
 
     m_calcWidget = new PCCalcWidget(&m_context, ui->rightPanel);
     ui->rightLayout->addWidget(m_calcWidget, 1);
@@ -60,6 +60,34 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
             [this](int index, const PCString &description){
         perform(std::make_unique<EditDescriptionAction>(index, description));
     });
+}
+
+void DocumentWorkspace::connectPdfPanel(){
+    PdfPanel *panel = m_leftBlock->pdfPanel();
+    panel->setTextProvider([this](PdfTool tool){
+        return annotationText(m_context, tool);
+    });
+    connect(panel, &PdfPanel::closeRequested, this, [this]{
+        perform(std::make_unique<ReplacePdfAction>(PCString()));
+    });
+    connect(panel, &PdfPanel::annotationCreated, this, [this](const PdfAnnotation &annotation){
+        perform(std::make_unique<AddPdfMarkAction>(annotation.toMark()));
+    });
+    connect(panel, &PdfPanel::styleRequested, this, [this](const PdfStyle &style){
+        perform(std::make_unique<SetPdfStyleAction>(style));
+    });
+    syncPdf();
+}
+
+bool DocumentWorkspace::importPdf(const QString &path){
+    if(!PdfPageView::canOpen(path)) return false;
+    perform(std::make_unique<ReplacePdfAction>(path.toStdString()));
+    m_leftBlock->showPdfPage();
+    return true;
+}
+
+void DocumentWorkspace::syncPdf(){
+    m_leftBlock->pdfPanel()->setState(m_context.getPdf(), m_context.getPdfStyle());
 }
 
 void DocumentWorkspace::createResultsPanel(){
@@ -84,6 +112,7 @@ void DocumentWorkspace::perform(std::unique_ptr<PCAction> action){
     const size_t count = m_context.getResults().size();
     if(m_history.execute(std::move(action)) && m_context.getResults().size() > count)
         m_resultsPanel->addResult(m_context.getResults().back());
+    syncPdf();
     updateModified();
 }
 
@@ -123,6 +152,7 @@ void DocumentWorkspace::rebuildViews(){
     old->hide();
     old->deleteLater();
     m_calcWidget->refresh();
+    syncPdf();
 }
 
 DocumentWorkspace::~DocumentWorkspace(){

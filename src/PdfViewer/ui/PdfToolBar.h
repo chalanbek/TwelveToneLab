@@ -13,17 +13,16 @@ public:
     explicit PdfToolBar(QWidget *parent = nullptr);
 
     PdfTool tool() const;
-    QColor color() const;
-    int lineWidth() const;
-    int fontSize() const;
+    void setStyle(const PdfStyle &style);
 
     void reset();
 
 signals:
-    void settingsChanged();
+    void toolChanged();
+    void styleRequested(const PdfStyle &style);
 
 private:
-    void selectColor(const QColor &color);
+    void requestColor(const QColor &color);
     void pickColor();
     void changeSize(int step);
     void updateSizeLabel();
@@ -32,7 +31,5 @@ private:
     std::vector<QWidget *> m_swatches;
     QLabel *m_sizeLabel = nullptr;
     PdfTool m_tool = PdfTool::Pan;
-    QColor m_color;
-    int m_lineWidth = 2;
-    int m_fontSize = 14;
+    PdfStyle m_style;
 };

@@ -9,6 +9,7 @@ add_library(pc_calculator STATIC
     PCResult.cpp PCResult.h
     PCAction.cpp PCAction.h
     PCDefines.h
+    PdfState.h
 )
 
 add_library(my_project::pc_calculator ALIAS pc_calculator)

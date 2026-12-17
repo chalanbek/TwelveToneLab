@@ -88,3 +88,41 @@ bool EditDescriptionAction::execute(PCContext &context){
 void EditDescriptionAction::cancel(PCContext &context){
     context.setResultDescription(m_index, m_previousDescription);
 }
+
+ReplacePdfAction::ReplacePdfAction(const PCString &path) : m_path(path){}
+
+bool ReplacePdfAction::execute(PCContext &context){
+    if(context.getPdf().path == m_path) return false;
+    m_previous = context.getPdf();
+    context.setPdf(PdfState{m_path, {}});
+    return true;
+}
+
+void ReplacePdfAction::cancel(PCContext &context){
+    context.setPdf(m_previous);
+}
+
+AddPdfMarkAction::AddPdfMarkAction(const PdfMark &mark) : m_mark(mark){}
+
+bool AddPdfMarkAction::execute(PCContext &context){
+    if(context.getPdf().path.empty()) return false;
+    context.addPdfMark(m_mark);
+    return true;
+}
+
+void AddPdfMarkAction::cancel(PCContext &context){
+    context.removeLastPdfMark();
+}
+
+SetPdfStyleAction::SetPdfStyleAction(const PdfStyle &style) : m_style(style){}
+
+bool SetPdfStyleAction::execute(PCContext &context){
+    if(context.getPdfStyle() == m_style) return false;
+    m_previous = context.getPdfStyle();
+    context.setPdfStyle(m_style);
+    return true;
+}
+
+void SetPdfStyleAction::cancel(PCContext &context){
+    context.setPdfStyle(m_previous);
+}

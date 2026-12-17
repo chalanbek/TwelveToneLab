@@ -2,6 +2,7 @@
 #include <QColor>
 #include <QRectF>
 #include <QString>
+#include "PcCalculator/PdfState.h"
 
 class QPainter;
 
@@ -19,4 +20,6 @@ struct PdfAnnotation {
 
     static QRectF textRect(const QPointF &topLeft, const QString &text, int size);
     void paint(QPainter &painter) const;
+    static PdfAnnotation fromMark(const PdfMark &mark);
+    PdfMark toMark() const;
 };

@@ -131,7 +131,7 @@ QFrame *makeSeparator(QWidget *parent){
 }
 
 PdfToolBar::PdfToolBar(QWidget *parent)
-    : QWidget(parent), m_color(kColors[0])
+    : QWidget(parent)
 {
     setFixedWidth(kToolSide);
 
@@ -158,7 +158,7 @@ PdfToolBar::PdfToolBar(QWidget *parent)
     connect(toolGroup, &QButtonGroup::idClicked, this, [this](int id){
         m_tool = static_cast<PdfTool>(id);
         updateSizeLabel();
-        emit settingsChanged();
+        emit toolChanged();
     });
 
     layout->addWidget(makeSeparator(this));
@@ -185,7 +185,7 @@ PdfToolBar::PdfToolBar(QWidget *parent)
         colorGroup->addButton(swatch);
         m_swatches.push_back(swatch);
         layout->addWidget(swatch, 0, Qt::AlignHCenter);
-        connect(swatch, &QAbstractButton::clicked, this, [this, swatch]{ selectColor(swatch->color()); });
+        connect(swatch, &QAbstractButton::clicked, this, [this, swatch]{ requestColor(swatch->color()); });
     }
     auto *custom = new Swatch(QColor(), tr("Другой цвет…"), this);
     colorGroup->addButton(custom);
@@ -202,52 +202,49 @@ PdfTool PdfToolBar::tool() const{
     return m_tool;
 }
 
-QColor PdfToolBar::color() const{
-    return m_color;
-}
-
-int PdfToolBar::lineWidth() const{
-    return m_lineWidth;
-}
-
-int PdfToolBar::fontSize() const{
-    return m_fontSize;
-}
-
 void PdfToolBar::reset(){
     m_panButton->click();
 }
 
-void PdfToolBar::selectColor(const QColor &color){
-    m_color = color;
-    emit settingsChanged();
+void PdfToolBar::setStyle(const PdfStyle &style){
+    m_style = style;
+    const QColor color = QColor::fromRgb(style.color);
+    Swatch *match = nullptr;
+    for(QWidget *widget : m_swatches){
+        auto *swatch = static_cast<Swatch *>(widget);
+        if(!match && swatch->color() == color) match = swatch;
+    }
+    if(!match){
+        match = static_cast<Swatch *>(m_swatches.back());
+        match->setColor(color);
+    }
+    match->setChecked(true);
+    updateSizeLabel();
+}
+
+void PdfToolBar::requestColor(const QColor &color){
+    PdfStyle style = m_style;
+    style.color = color.rgb();
+    emit styleRequested(style);
 }
 
 void PdfToolBar::pickColor(){
-    auto *custom = static_cast<Swatch *>(m_swatches.back());
-    const QColor picked = QColorDialog::getColor(m_color, nullptr, tr("Цвет пометки"));
-    if(picked.isValid()){
-        custom->setColor(picked);
-        selectColor(picked);
-        return;
-    }
-    for(QWidget *widget : m_swatches){
-        auto *swatch = static_cast<Swatch *>(widget);
-        if(swatch->color() == m_color) swatch->setChecked(true);
-    }
+    const QColor picked = QColorDialog::getColor(QColor::fromRgb(m_style.color), nullptr, tr("Цвет пометки"));
+    if(picked.isValid()) requestColor(picked);
+    setStyle(m_style);
 }
 
 void PdfToolBar::changeSize(int step){
+    PdfStyle style = m_style;
     if(m_tool == PdfTool::Rectangle || m_tool == PdfTool::Pan)
-        m_lineWidth = std::clamp(m_lineWidth + step, kMinLineWidth, kMaxLineWidth);
+        style.lineWidth = std::clamp(style.lineWidth + step, kMinLineWidth, kMaxLineWidth);
     else
-        m_fontSize = std::clamp(m_fontSize + step * kFontSizeStep, kMinFontSize, kMaxFontSize);
-    updateSizeLabel();
-    emit settingsChanged();
+        style.fontSize = std::clamp(style.fontSize + step * kFontSizeStep, kMinFontSize, kMaxFontSize);
+    emit styleRequested(style);
 }
 
 void PdfToolBar::updateSizeLabel(){
     const bool line = m_tool == PdfTool::Rectangle || m_tool == PdfTool::Pan;
-    m_sizeLabel->setText(QString::number(line ? m_lineWidth : m_fontSize));
+    m_sizeLabel->setText(QString::number(line ? m_style.lineWidth : m_style.fontSize));
     m_sizeLabel->setToolTip(line ? tr("Толщина линии") : tr("Размер шрифта"));
 }

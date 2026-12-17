@@ -31,7 +31,7 @@ PdfPanel::PdfPanel(QWidget *parent)
     m_view = new PdfPageView(this);
     m_toolBar = new PdfToolBar(this);
 
-    m_hintLabel = new QLabel(tr("Сначала задайте сет подходящего размера в калькуляторе"), this);
+    m_hintLabel = new QLabel(this);
     m_hintLabel->setWordWrap(true);
     m_hintLabel->setStyleSheet(QStringLiteral("color: #ff7b7b;"));
     m_hintLabel->hide();
@@ -72,29 +72,46 @@ PdfPanel::PdfPanel(QWidget *parent)
     connect(m_zoomOutButton, &QPushButton::clicked, m_view, &PdfPageView::zoomOut);
     connect(m_zoomResetButton, &QPushButton::clicked, m_view, &PdfPageView::resetZoom);
     connect(m_zoomInButton, &QPushButton::clicked, m_view, &PdfPageView::zoomIn);
-    connect(m_closeButton, &QPushButton::clicked, this, &PdfPanel::unload);
+    connect(m_closeButton, &QPushButton::clicked, this, &PdfPanel::closeRequested);
     connect(m_view, &PdfPageView::viewChanged, this, &PdfPanel::updateControls);
-    connect(m_view, &PdfPageView::placementFailed, this, &PdfPanel::showHint);
-    connect(m_toolBar, &PdfToolBar::settingsChanged, this, &PdfPanel::applyToolSettings);
+    connect(m_view, &PdfPageView::placementFailed, this, [this]{
+        showHint(tr("Сначала задайте сет подходящего размера в калькуляторе"));
+    });
+    connect(m_view, &PdfPageView::annotationCreated, this, &PdfPanel::annotationCreated);
+    connect(m_toolBar, &PdfToolBar::styleRequested, this, &PdfPanel::styleRequested);
+    connect(m_toolBar, &PdfToolBar::toolChanged, this, [this]{
+        m_view->setTool(m_toolBar->tool());
+        m_hintLabel->hide();
+    });
     connect(m_hintTimer, &QTimer::timeout, m_hintLabel, &QWidget::hide);
-    applyToolSettings();
 
     updateControls();
 }
 
-bool PdfPanel::load(const QString &path){
-    if(!m_view->load(path)) return false;
-    const QString name = QFileInfo(path).fileName();
-    m_nameLabel->setText(name);
-    m_nameLabel->setToolTip(name);
-    return true;
-}
+void PdfPanel::setState(const PdfState &state, const PdfStyle &style){
+    const QString path = QString::fromStdString(state.path);
+    if(path != m_path){
+        m_path = path;
+        m_hintLabel->hide();
+        const bool loaded = !path.isEmpty() && m_view->load(path);
+        if(!loaded){
+            m_toolBar->reset();
+            m_view->unload();
+        }
+        const QString name = loaded ? QFileInfo(path).fileName() : QString();
+        m_nameLabel->setText(name);
+        m_nameLabel->setToolTip(name);
+        if(!loaded && !path.isEmpty())
+            showHint(tr("Не удалось открыть «%1»").arg(QFileInfo(path).fileName()));
+    }
 
-void PdfPanel::unload(){
-    m_nameLabel->clear();
-    m_nameLabel->setToolTip(QString());
-    m_toolBar->reset();
-    m_view->unload();
+    std::vector<PdfAnnotation> annotations;
+    for(const PdfMark &mark : state.marks) annotations.push_back(PdfAnnotation::fromMark(mark));
+    m_view->setAnnotations(std::move(annotations));
+    m_view->setColor(QColor::fromRgb(style.color));
+    m_view->setLineWidth(style.lineWidth);
+    m_view->setFontSize(style.fontSize);
+    m_toolBar->setStyle(style);
 }
 
 void PdfPanel::updateControls(){
@@ -113,15 +130,8 @@ void PdfPanel::setTextProvider(std::function<QString(PdfTool)> provider){
     m_view->setTextProvider(std::move(provider));
 }
 
-void PdfPanel::applyToolSettings(){
-    m_view->setTool(m_toolBar->tool());
-    m_view->setColor(m_toolBar->color());
-    m_view->setLineWidth(m_toolBar->lineWidth());
-    m_view->setFontSize(m_toolBar->fontSize());
-    m_hintLabel->hide();
-}
-
-void PdfPanel::showHint(){
+void PdfPanel::showHint(const QString &text){
+    m_hintLabel->setText(text);
     m_hintLabel->show();
     m_hintTimer->start();
 }

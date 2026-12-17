@@ -2,6 +2,7 @@
 #include <optional>
 #include "PCDefines.h"
 #include "PCResult.h"
+#include "PdfState.h"
 
 class PCContext;
 
@@ -135,4 +136,39 @@ private:
     int m_index;
     PCString m_description;
     PCString m_previousDescription;
+};
+
+class ReplacePdfAction final : public PCAction{
+public:
+    explicit ReplacePdfAction(const PCString &path);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    PCString m_path;
+    PdfState m_previous;
+};
+
+class AddPdfMarkAction final : public PCAction{
+public:
+    explicit AddPdfMarkAction(const PdfMark &mark);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    PdfMark m_mark;
+};
+
+class SetPdfStyleAction final : public PCAction{
+public:
+    explicit SetPdfStyleAction(const PdfStyle &style);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    PdfStyle m_style;
+    PdfStyle m_previous;
 };

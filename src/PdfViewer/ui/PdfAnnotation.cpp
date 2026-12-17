@@ -37,3 +37,18 @@ void PdfAnnotation::paint(QPainter &painter) const{
     }
     painter.restore();
 }
+
+PdfAnnotation PdfAnnotation::fromMark(const PdfMark &mark){
+    return {mark.type == PdfMark::Type::Text ? Type::Text : Type::Rectangle,
+            mark.page,
+            QRectF(mark.x, mark.y, mark.width, mark.height),
+            QString::fromStdString(mark.text),
+            QColor::fromRgb(mark.color),
+            mark.size};
+}
+
+PdfMark PdfAnnotation::toMark() const{
+    return {type == Type::Text ? PdfMark::Type::Text : PdfMark::Type::Rectangle,
+            page, rect.x(), rect.y(), rect.width(), rect.height(),
+            text.toStdString(), color.rgb(), size};
+}

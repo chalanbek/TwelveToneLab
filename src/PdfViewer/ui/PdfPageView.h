@@ -15,7 +15,9 @@ class PdfPageView : public QAbstractScrollArea {
 public:
     explicit PdfPageView(QWidget *parent = nullptr);
 
+    static bool canOpen(const QString &path);
     bool load(const QString &path);
+    void setAnnotations(std::vector<PdfAnnotation> annotations);
     void unload();
     bool hasDocument() const;
     int pageCount() const;
@@ -37,6 +39,7 @@ public:
 signals:
     void viewChanged();
     void placementFailed();
+    void annotationCreated(const PdfAnnotation &annotation);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

@@ -23,6 +23,7 @@ public:
     void undo();
     void redo();
     void markSaved();
+    bool importPdf(const QString &path);
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);
@@ -40,6 +41,8 @@ private:
     void createResultsPanel();
     void rebuildViews();
     void updateModified();
+    void connectPdfPanel();
+    void syncPdf();
 
     Ui_DocumentWorkspace *ui;
 

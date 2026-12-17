@@ -14,15 +14,19 @@ class PdfPanel : public QWidget {
 public:
     explicit PdfPanel(QWidget *parent = nullptr);
 
-    bool load(const QString &path);
+    void setState(const PdfState &state, const PdfStyle &style);
     void setTextProvider(std::function<QString(PdfTool)> provider);
 
-private:
-    void unload();
-    void updateControls();
-    void applyToolSettings();
-    void showHint();
+signals:
+    void closeRequested();
+    void annotationCreated(const PdfAnnotation &annotation);
+    void styleRequested(const PdfStyle &style);
 
+private:
+    void updateControls();
+    void showHint(const QString &text);
+
+    QString m_path;
     PdfPageView *m_view = nullptr;
     PdfToolBar *m_toolBar = nullptr;
     QLabel *m_hintLabel = nullptr;

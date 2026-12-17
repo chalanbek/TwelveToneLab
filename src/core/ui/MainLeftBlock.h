@@ -1,7 +1,5 @@
 #pragma once
 #include <QWidget>
-#include <functional>
-#include "PdfViewer/ui/PdfAnnotation.h"
 
 class Ui_MainLeftBlock;
 class PdfPanel;
@@ -12,8 +10,8 @@ public:
     explicit MainLeftBlock(QWidget *parent = nullptr);
     ~MainLeftBlock() override;
 
-    bool openPdf(const QString &path);
-    void setPdfTextProvider(std::function<QString(PdfTool)> provider);
+    PdfPanel *pdfPanel() const;
+    void showPdfPage();
 
 private:
     void connectSignals();

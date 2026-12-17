@@ -4,6 +4,7 @@
 #include "ForteTable.h"
 #include "PCDefines.h"
 #include "PCResult.h"
+#include "PdfState.h"
 
 /**
  * @brief A class representing the primary interfaces for user interaction with sets of pitch classes.
@@ -200,6 +201,13 @@ public:
      */
     bool isModified() const;
 
+    const PdfState &getPdf() const;
+    void setPdf(const PdfState &pdf);
+    void addPdfMark(const PdfMark &mark);
+    void removeLastPdfMark();
+    const PdfStyle &getPdfStyle() const;
+    void setPdfStyle(const PdfStyle &style);
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
@@ -252,4 +260,6 @@ private:
     PCString m_path;                                         /// Path of the file of the document (empty if there is none).
     bool m_modified {false};                                 /// Presence of unsaved changes.
     std::vector<PCResult> m_results;                         /// Results recorded for the current document.
+    PdfState m_pdf;
+    PdfStyle m_pdfStyle;
 };

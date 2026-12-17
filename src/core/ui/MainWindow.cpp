@@ -2,7 +2,6 @@
 #include "ui_MainWindow.h"
 #include "MainMenuBar.h"
 #include "DocumentWorkspace.h"
-#include "MainLeftBlock.h"
 #include "HelpOverlay.h"
 #include "ZoomView.h"
 #include "InputOverlay.h"
@@ -457,7 +456,7 @@ void MainWindow::importPdf(){
     if(path.isEmpty()) return;
     settings.setValue(directoryKey, QFileInfo(path).absolutePath());
 
-    if(!workspace->leftBlock()->openPdf(path)){
+    if(!workspace->importPdf(path)){
         QMessageBox::warning(this, tr("Импорт PDF"),
                              tr("Не удалось открыть «%1». Файл повреждён, защищён паролем или не является PDF.")
                                  .arg(QFileInfo(path).fileName()));
