@@ -15,6 +15,7 @@ public:
     void showPdfPage();
     bool isPdfPageShown() const;
     MidiPanel *midiPanel() const;
+    bool isMidiPageShown() const;
     void showMidiPage();
 
 private:

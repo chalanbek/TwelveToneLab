@@ -14,6 +14,7 @@ public:
     void setSong(const MidiSong *song);
     void setTracks(const std::vector<int> &tracks);
     void setRange(double from, double to);
+    void setPlayhead(double time);
 
     void zoomIn();
     void zoomOut();
@@ -21,6 +22,7 @@ public:
 
 signals:
     void rangeEdited(double from, double to, bool finished);
+    void seekRequested(double time);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -52,6 +54,7 @@ private:
     void drawRuler(QPainter &painter);
     void drawGutter(QPainter &painter);
     void drawSelection(QPainter &painter);
+    void drawPlayhead(QPainter &painter);
     void emitRange(bool finished);
     void updateCursor(double x);
 
@@ -60,6 +63,7 @@ private:
     std::vector<double> m_maxLength;
     double m_from = 0.0;
     double m_to = 0.0;
+    double m_playhead = -1.0;
     double m_scale = 1.0;
     bool m_fit = true;
     bool m_hasNotes = false;

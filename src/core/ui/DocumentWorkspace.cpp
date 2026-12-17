@@ -104,6 +104,12 @@ bool DocumentWorkspace::handlePdfKey(int key){
     return m_leftBlock->pdfPanel()->handleKey(key);
 }
 
+bool DocumentWorkspace::handleMidiKey(int key){
+    if(m_focusedPanel != ui->leftPanel || !m_leftBlock->isMidiPageShown() || key != Qt::Key_Space) return false;
+    m_leftBlock->midiPanel()->togglePlayback();
+    return true;
+}
+
 void DocumentWorkspace::connectPdfPanel(){
     PdfPanel *panel = m_leftBlock->pdfPanel();
     panel->setTextProvider([this](PdfTool tool){

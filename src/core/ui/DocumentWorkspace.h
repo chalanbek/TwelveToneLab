@@ -28,6 +28,7 @@ public:
     bool importMidi(const QString &path);
     void clearPanelFocus();
     bool handlePdfKey(int key);
+    bool handleMidiKey(int key);
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);

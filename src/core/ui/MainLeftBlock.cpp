@@ -45,6 +45,10 @@ MidiPanel *MainLeftBlock::midiPanel() const{
     return m_midiPanel;
 }
 
+bool MainLeftBlock::isMidiPageShown() const{
+    return ui->stackedWidget->currentWidget() == ui->page2;
+}
+
 void MainLeftBlock::showMidiPage(){
     ui->btnPage2->setChecked(true);
     ui->stackedWidget->setCurrentWidget(ui->page2);

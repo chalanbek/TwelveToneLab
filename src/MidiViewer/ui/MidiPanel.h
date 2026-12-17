@@ -4,10 +4,12 @@
 #include "MidiViewer/MidiData.h"
 #include "PcCalculator/MidiState.h"
 #include "PcCalculator/PCPitches.h"
+#include "MidiPlayer.h"
 
 class QLabel;
 class QListWidget;
 class PianoRollView;
+class QPushButton;
 class QToolButton;
 class TimeEdit;
 
@@ -19,6 +21,7 @@ public:
     static bool canOpen(const QString &path);
     void setState(const MidiState &state);
     void showOpenError(const QString &path);
+    void togglePlayback();
 
 signals:
     void closeRequested();
@@ -45,6 +48,9 @@ private:
     void updatePreview();
     void fill();
     void setDropHighlighted(bool highlighted);
+    void updateTimeLabel(double position);
+    void updateSoundLabel();
+    void updatePlayButton();
     PCPitches selectedPitches() const;
     QString droppedPath(const QDropEvent *event) const;
 
@@ -59,6 +65,11 @@ private:
     QWidget *m_tracksBox = nullptr;
     QListWidget *m_trackList = nullptr;
     PianoRollView *m_roll = nullptr;
+    MidiPlayer *m_player = nullptr;
+    QPushButton *m_playButton = nullptr;
+    QPushButton *m_stopButton = nullptr;
+    QLabel *m_timeLabel = nullptr;
+    QLabel *m_soundLabel = nullptr;
     TimeEdit *m_fromEdit = nullptr;
     TimeEdit *m_toEdit = nullptr;
     QLabel *m_errorLabel = nullptr;

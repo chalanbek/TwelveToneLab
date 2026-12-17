@@ -106,6 +106,19 @@ void PianoRollView::setRange(double from, double to){
     viewport()->update();
 }
 
+void PianoRollView::setPlayhead(double time){
+    const double previous = m_playhead;
+    m_playhead = time < 0.0 ? -1.0 : clampTime(time);
+    if(m_playhead >= 0.0 && previous >= 0.0 && m_drag == Drag::None){
+        const double edge = viewport()->width() - kRightMargin;
+        const bool wasVisible = timeToX(previous) >= kGutter && timeToX(previous) <= edge;
+        if(wasVisible && timeToX(m_playhead) > edge)
+            horizontalScrollBar()->setValue(horizontalScrollBar()->value()
+                + static_cast<int>(std::lround(timeToX(m_playhead) - kGutter - plotWidth() * 0.2)));
+    }
+    viewport()->update();
+}
+
 void PianoRollView::zoomIn(){
     setScale(m_scale * kZoomStep, kGutter + plotWidth() / 2);
 }
@@ -265,6 +278,19 @@ void PianoRollView::drawSelection(QPainter &painter){
     painter.fillRect(QRectF(x0, plot.top(), x1 - x0, plot.height()), tint);
 }
 
+void PianoRollView::drawPlayhead(QPainter &painter){
+    if(m_playhead < 0.0) return;
+    const double x = timeToX(m_playhead);
+    if(x < kGutter || x > viewport()->width()) return;
+    const QColor color(QStringLiteral("#ffd166"));
+    painter.setPen(QPen(color, 1.5));
+    painter.drawLine(QPointF(x, kRuler), QPointF(x, viewport()->height()));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    const QPointF head[3] = {QPointF(x - 5, kRuler - 9), QPointF(x + 5, kRuler - 9), QPointF(x, kRuler - 1)};
+    painter.drawPolygon(head, 3);
+}
+
 void PianoRollView::drawRuler(QPainter &painter){
     const QColor accent(QStringLiteral("#6c8cff"));
     const int width = viewport()->width();
@@ -374,10 +400,14 @@ void PianoRollView::paintEvent(QPaintEvent *){
         painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
         painter.drawRoundedRect(QRectF(x - 3, plot.center().y() - 14, 6, 28), 3, 3);
     }
+    drawPlayhead(painter);
     painter.restore();
 
     drawGutter(painter);
     drawRuler(painter);
+    painter.setClipRect(QRect(kGutter, 0, viewport()->width() - kGutter, kRuler));
+    drawPlayhead(painter);
+    painter.setClipping(false);
 }
 
 void PianoRollView::resizeEvent(QResizeEvent *event){
@@ -506,10 +536,12 @@ void PianoRollView::mouseReleaseEvent(QMouseEvent *event){
         QAbstractScrollArea::mouseReleaseEvent(event);
         return;
     }
+    const bool seek = m_drag == Drag::Create && !m_moved && event->button() == Qt::LeftButton;
     const bool changed = m_changed;
     m_drag = Drag::None;
     m_changed = false;
     if(changed) emitRange(true);
+    if(seek) emit seekRequested(clampTime(m_anchor));
     viewport()->update();
     updateCursor(event->position().x());
     event->accept();

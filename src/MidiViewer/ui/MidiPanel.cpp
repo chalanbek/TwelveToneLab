@@ -1,12 +1,15 @@
 #include "MidiPanel.h"
 #include "TimeEdit.h"
 #include "PianoRollView.h"
+#include "MidiViewer/MidiTime.h"
 #include "MidiViewer/MidiReader.h"
 #include "MidiViewer/MidiSelection.h"
 #include "MidiViewer/MidiTime.h"
 
+#include <QCheckBox>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -17,7 +20,9 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSettings>
 #include <QSignalBlocker>
+#include <QSlider>
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -28,6 +33,8 @@ constexpr int kSpacing     = 8;
 constexpr int kButtonSize  = 28;
 constexpr int kTrackListHeight = 120;
 constexpr int kSwatchSize  = 12;
+constexpr int kDefaultVolume = 80;
+constexpr int kVolumeWidth = 90;
 
 constexpr const char *kPanelStyle = R"QSS(
 QLabel { background: transparent; }
@@ -53,6 +60,12 @@ QListWidget::indicator {
 }
 QListWidget::indicator:checked { background-color: #6c8cff; border: 1px solid #6c8cff; }
 QToolButton { background: transparent; color: #e6e8ec; border: none; font-weight: 600; }
+QCheckBox { color: #e6e8ec; spacing: 6px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #5b6270; border-radius: 4px; background-color: #14161b; }
+QCheckBox::indicator:checked { background-color: #6c8cff; border: 1px solid #6c8cff; }
+QSlider::groove:horizontal { height: 4px; background: #2a2e38; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: #6c8cff; border-radius: 2px; }
+QSlider::handle:horizontal { width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; background: #e6e8ec; }
 QPushButton[secondary="true"] { border: 1px solid #2a2e38; padding: 6px 12px; }
 QPushButton[primary="true"] { background-color: #6c8cff; color: #0f1115; font-weight: 600; }
 QPushButton[primary="true"]:hover { background-color: #839eff; }
@@ -189,6 +202,92 @@ QWidget *MidiPanel::buildSongPage(){
     m_roll = new PianoRollView(page);
     layout->addWidget(m_roll, 1);
 
+    m_player = new MidiPlayer(this);
+    QSettings settings;
+
+    auto *playRow = new QHBoxLayout;
+    playRow->setSpacing(kSpacing);
+    m_playButton = makeButton(QString(), "primary", page);
+    m_playButton->setMinimumWidth(110);
+    m_stopButton = makeButton(QStringLiteral("■"), "secondary", page);
+    m_stopButton->setFixedSize(kButtonSize, kButtonSize);
+    m_stopButton->setStyleSheet(QStringLiteral("padding: 0px;"));
+    m_stopButton->setToolTip(tr("Остановить"));
+    m_timeLabel = makeLabel(QString(), "midiMuted", page);
+    m_timeLabel->setWordWrap(false);
+    auto *volumeSlider = new QSlider(Qt::Horizontal, page);
+    volumeSlider->setRange(0, 100);
+    volumeSlider->setFixedWidth(kVolumeWidth);
+    volumeSlider->setToolTip(tr("Громкость"));
+    playRow->addWidget(m_playButton);
+    playRow->addWidget(m_stopButton);
+    playRow->addWidget(m_timeLabel);
+    playRow->addStretch();
+    playRow->addWidget(new QLabel(tr("Громкость"), page));
+    playRow->addWidget(volumeSlider);
+    layout->addLayout(playRow);
+
+    auto *optionsRow = new QHBoxLayout;
+    optionsRow->setSpacing(kSpacing);
+    auto *rangeOnly = new QCheckBox(tr("только промежуток"), page);
+    auto *loop = new QCheckBox(tr("повтор"), page);
+    auto *soundFontButton = makeButton(tr("SoundFont…"), "secondary", page);
+    optionsRow->addWidget(rangeOnly);
+    optionsRow->addWidget(loop);
+    optionsRow->addStretch();
+    optionsRow->addWidget(soundFontButton);
+    layout->addLayout(optionsRow);
+
+    m_soundLabel = makeLabel(QString(), "midiMuted", page);
+    layout->addWidget(m_soundLabel);
+
+    const int volume = settings.value(QStringLiteral("audio/volume"), kDefaultVolume).toInt();
+    volumeSlider->setValue(volume);
+    rangeOnly->setChecked(settings.value(QStringLiteral("audio/rangeOnly"), true).toBool());
+    loop->setChecked(settings.value(QStringLiteral("audio/loop"), false).toBool());
+    m_player->setVolume(volume);
+    m_player->setRangeOnly(rangeOnly->isChecked());
+    m_player->setLoop(loop->isChecked());
+    updateSoundLabel();
+    updatePlayButton();
+    updateTimeLabel(0.0);
+
+    connect(m_playButton, &QPushButton::clicked, m_player, &MidiPlayer::toggle);
+    connect(m_stopButton, &QPushButton::clicked, m_player, &MidiPlayer::stop);
+    connect(volumeSlider, &QSlider::valueChanged, this, [this](int value){
+        m_player->setVolume(value);
+        QSettings().setValue(QStringLiteral("audio/volume"), value);
+    });
+    connect(rangeOnly, &QCheckBox::toggled, this, [this](bool on){
+        m_player->setRangeOnly(on);
+        QSettings().setValue(QStringLiteral("audio/rangeOnly"), on);
+    });
+    connect(loop, &QCheckBox::toggled, this, [this](bool on){
+        m_player->setLoop(on);
+        QSettings().setValue(QStringLiteral("audio/loop"), on);
+    });
+    connect(soundFontButton, &QPushButton::clicked, this, [this]{
+        const QString path = QFileDialog::getOpenFileName(
+            this, tr("Выбор SoundFont"), QFileInfo(m_player->soundFontPath()).absolutePath(),
+            tr("SoundFont (*.sf2 *.SF2)"));
+        if(path.isEmpty()) return;
+        if(!m_player->loadSoundFont(path)){
+            m_soundLabel->setStyleSheet(QStringLiteral("color: #ff7b7b;"));
+            m_soundLabel->setText(tr("Не удалось загрузить «%1»").arg(QFileInfo(path).fileName()));
+        }
+    });
+    connect(m_player, &MidiPlayer::stateChanged, this, [this]{ updatePlayButton(); });
+    connect(m_player, &MidiPlayer::positionChanged, this, [this](double position){
+        m_roll->setPlayhead(position);
+        updateTimeLabel(position);
+    });
+    connect(m_player, &MidiPlayer::soundSourceChanged, this, &MidiPanel::updateSoundLabel);
+    connect(m_player, &MidiPlayer::errorOccurred, this, [this](const QString &message){
+        m_soundLabel->setStyleSheet(QStringLiteral("color: #ff7b7b;"));
+        m_soundLabel->setText(message);
+    });
+    connect(m_roll, &PianoRollView::seekRequested, m_player, &MidiPlayer::seek);
+
     auto *range = new QGridLayout;
     range->setHorizontalSpacing(kSpacing);
     m_fromEdit = new TimeEdit(page);
@@ -230,6 +329,7 @@ QWidget *MidiPanel::buildSongPage(){
         m_state.to = to;
         m_fromEdit->setSeconds(from);
         m_toEdit->setSeconds(to);
+        m_player->setRange(from, to);
         m_errorLabel->hide();
         emit stateEdited(m_state);
         updatePreview();
@@ -263,6 +363,7 @@ void MidiPanel::setState(const MidiState &state){
 void MidiPanel::load(){
     m_song.reset();
     m_roll->setSong(nullptr);
+    m_player->setSong(nullptr);
     m_emptyError->clear();
     m_errorLabel->hide();
     if(!m_state.path.empty()){
@@ -280,6 +381,7 @@ void MidiPanel::load(){
     m_tracksToggle->setChecked(true);
     fillTracks();
     m_roll->setSong(&*m_song);
+    m_player->setSong(&*m_song);
 }
 
 void MidiPanel::fillTracks(){
@@ -316,6 +418,8 @@ void MidiPanel::showState(){
     m_errorLabel->hide();
     m_roll->setTracks(m_state.tracks);
     m_roll->setRange(m_state.from, m_state.to);
+    m_player->setTracks(m_state.tracks);
+    m_player->setRange(m_state.from, m_state.to);
     updatePreview();
 }
 
@@ -324,6 +428,7 @@ void MidiPanel::commitTracks(){
     for(int i = 0; i < m_trackList->count(); ++i)
         if(m_trackList->item(i)->checkState() == Qt::Checked) m_state.tracks.push_back(i);
     m_roll->setTracks(m_state.tracks);
+    m_player->setTracks(m_state.tracks);
     emit stateEdited(m_state);
     updatePreview();
 }
@@ -345,6 +450,7 @@ void MidiPanel::commitRange(){
     m_state.from = from;
     m_state.to = to;
     m_roll->setRange(from, to);
+    m_player->setRange(from, to);
     emit stateEdited(m_state);
     updatePreview();
 }
@@ -455,4 +561,29 @@ bool MidiPanel::eventFilter(QObject *watched, QEvent *event){
         }
     }
     return QWidget::eventFilter(watched, event);
+}
+
+void MidiPanel::togglePlayback(){
+    if(m_song) m_player->toggle();
+}
+
+void MidiPanel::updateTimeLabel(double position){
+    const double total = m_song ? m_song->duration : 0.0;
+    m_timeLabel->setText(QStringLiteral("%1 / %2")
+        .arg(QString::fromStdString(MidiTime::format(std::max(position, 0.0))),
+             QString::fromStdString(MidiTime::format(total))));
+}
+
+void MidiPanel::updateSoundLabel(){
+    m_soundLabel->setStyleSheet(QString());
+    if(m_player->usesSoundFont())
+        m_soundLabel->setText(tr("Звук: %1").arg(QFileInfo(m_player->soundFontPath()).fileName()));
+    else
+        m_soundLabel->setText(tr("Звук: встроенный синтезатор. Для звучания настоящих инструментов выберите SoundFont (.sf2)."));
+}
+
+void MidiPanel::updatePlayButton(){
+    const bool playing = m_player->state() == MidiPlayer::State::Playing;
+    m_playButton->setText(playing ? tr("⏸ пауза") : tr("▶ играть"));
+    m_stopButton->setEnabled(m_player->state() != MidiPlayer::State::Stopped);
 }

@@ -272,7 +272,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event){
     const bool plain = !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
     const bool covered = m_helpOverlay->isVisible() || m_inputOverlay->isVisible() || m_confirmOverlay->isVisible();
     DocumentWorkspace *workspace = currentWorkspace();
-    if(plain && !covered && workspace && workspace->handlePdfKey(event->key())){
+    if(plain && !covered && workspace && (workspace->handlePdfKey(event->key()) || workspace->handleMidiKey(event->key()))){
         event->accept();
         return;
     }
