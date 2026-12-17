@@ -27,6 +27,7 @@ include(cmake/CompilerWarnings.cmake)
 add_subdirectory(src/PcCalculator)
 add_subdirectory(src/core)
 add_subdirectory(src/PdfViewer)
+add_subdirectory(src/MidiViewer)
 
 qt_add_executable(${ProjectName}
     src/main.cpp
@@ -56,5 +57,6 @@ if(BUILD_TESTS)
     include(cmake/Dependencies.cmake)
     enable_testing()
     add_subdirectory(src/PcCalculator/tests)
+    add_subdirectory(src/MidiViewer/tests)
     # add_subdirectory(src/core/tests)
 endif()
