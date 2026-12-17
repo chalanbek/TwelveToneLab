@@ -84,6 +84,7 @@ void DocumentWorkspace::setFocusedPanel(QFrame *panel){
 
     QFrame *previous = m_focusedPanel;
     m_focusedPanel = panel;
+    m_leftBlock->pdfPanel()->setShortcutsVisible(panel == ui->leftPanel);
     for(QFrame *frame : {previous, panel}){
         if(!frame) continue;
         frame->setProperty("panelFocus", frame == m_focusedPanel);
@@ -94,6 +95,11 @@ void DocumentWorkspace::setFocusedPanel(QFrame *panel){
 
 void DocumentWorkspace::clearPanelFocus(){
     setFocusedPanel(nullptr);
+}
+
+bool DocumentWorkspace::handlePdfKey(int key){
+    if(m_focusedPanel != ui->leftPanel || !m_leftBlock->isPdfPageShown()) return false;
+    return m_leftBlock->pdfPanel()->handleKey(key);
 }
 
 void DocumentWorkspace::connectPdfPanel(){

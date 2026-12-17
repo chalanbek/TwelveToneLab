@@ -15,6 +15,8 @@ public:
     explicit PdfPanel(QWidget *parent = nullptr);
 
     void setState(const PdfState &state, const PdfStyle &style);
+    bool handleKey(int key);
+    void setShortcutsVisible(bool visible);
     void setTextProvider(std::function<QString(PdfTool)> provider);
 
 signals:

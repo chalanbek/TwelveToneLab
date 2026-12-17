@@ -135,3 +135,11 @@ void PdfPanel::showHint(const QString &text){
     m_hintLabel->show();
     m_hintTimer->start();
 }
+
+bool PdfPanel::handleKey(int key){
+    return m_view->hasDocument() && m_toolBar->handleKey(key);
+}
+
+void PdfPanel::setShortcutsVisible(bool visible){
+    m_toolBar->setShortcutsVisible(visible);
+}

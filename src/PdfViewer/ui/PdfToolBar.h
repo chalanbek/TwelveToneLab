@@ -5,6 +5,7 @@
 #include "PdfAnnotation.h"
 
 class QAbstractButton;
+class QButtonGroup;
 class QLabel;
 
 class PdfToolBar : public QWidget {
@@ -16,6 +17,8 @@ public:
     void setStyle(const PdfStyle &style);
 
     void reset();
+    bool handleKey(int key);
+    void setShortcutsVisible(bool visible);
 
 signals:
     void toolChanged();
@@ -28,6 +31,7 @@ private:
     void updateSizeLabel();
 
     QAbstractButton *m_panButton = nullptr;
+    QButtonGroup *m_tools = nullptr;
     std::vector<QWidget *> m_swatches;
     QLabel *m_sizeLabel = nullptr;
     PdfTool m_tool = PdfTool::Pan;

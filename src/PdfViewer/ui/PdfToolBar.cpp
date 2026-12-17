@@ -19,6 +19,28 @@ constexpr int kMinFontSize   = 6;
 constexpr int kMaxFontSize   = 72;
 constexpr int kFontSizeStep  = 2;
 
+struct ToolKey {
+    PdfTool tool;
+    char label;
+    int latin;
+    int cyrillic;
+};
+
+constexpr ToolKey kToolKeys[] = {
+    {PdfTool::Pan,         'H', Qt::Key_H, 0x0420},
+    {PdfTool::Rectangle,   'S', Qt::Key_S, 0x042B},
+    {PdfTool::NormalForm,  'N', Qt::Key_N, 0x0422},
+    {PdfTool::PrimeForm,   'P', Qt::Key_P, 0x0417},
+    {PdfTool::ForteNumber, 'F', Qt::Key_F, 0x0410},
+    {PdfTool::IcVector,    'V', Qt::Key_V, 0x041C}
+};
+
+QChar toolKeyLabel(PdfTool tool){
+    for(const ToolKey &key : kToolKeys)
+        if(key.tool == tool) return QLatin1Char(key.label);
+    return QChar();
+}
+
 const char *const kColors[] = {"#000000", "#e53935", "#1e63ff", "#1b9e4b", "#f08c00"};
 
 class ToolButton : public QAbstractButton {
@@ -26,11 +48,16 @@ public:
     ToolButton(PdfTool tool, const QString &toolTip, QWidget *parent)
         : QAbstractButton(parent), m_tool(tool)
     {
-        setToolTip(toolTip);
+        setToolTip(QStringLiteral("%1 (%2)").arg(toolTip).arg(toolKeyLabel(tool)));
         setCheckable(true);
         setFixedSize(kToolSide, kToolSide);
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_Hover);
+    }
+
+    void setKeyVisible(bool visible){
+        m_keyVisible = visible;
+        update();
     }
 
 protected:
@@ -43,6 +70,18 @@ protected:
         p.setPen(Qt::NoPen);
         p.setBrush(background);
         p.drawRoundedRect(rect(), 9, 9);
+
+        if(m_keyVisible){
+            QFont keyFont = font();
+            keyFont.setBold(true);
+            keyFont.setPixelSize(9);
+            p.setFont(keyFont);
+            p.setPen(isChecked() ? foreground : QColor("#6c8cff"));
+            p.drawText(QRect(0, 0, width() - 3, height() - 1), Qt::AlignRight | Qt::AlignBottom,
+                       QString(toolKeyLabel(m_tool)));
+            p.translate(2, 1);
+            p.scale(0.85, 0.85);
+        }
 
         p.setPen(QPen(foreground, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
@@ -84,6 +123,7 @@ private:
     }
 
     PdfTool m_tool;
+    bool m_keyVisible = false;
 };
 
 class Swatch : public QAbstractButton {
@@ -147,7 +187,8 @@ PdfToolBar::PdfToolBar(QWidget *parent)
         {PdfTool::ForteNumber, tr("Номер Форта")},
         {PdfTool::IcVector,    tr("Вектор интервальных классов")}
     };
-    auto *toolGroup = new QButtonGroup(this);
+    m_tools = new QButtonGroup(this);
+    auto *toolGroup = m_tools;
     for(const auto &[tool, toolTip] : tools){
         auto *button = new ToolButton(tool, toolTip, this);
         toolGroup->addButton(button, static_cast<int>(tool));
@@ -173,9 +214,13 @@ PdfToolBar::PdfToolBar(QWidget *parent)
     };
     m_sizeLabel = new QLabel(this);
     m_sizeLabel->setAlignment(Qt::AlignCenter);
-    layout->addWidget(makeStepButton(QStringLiteral("+"), 1));
+    auto *increase = makeStepButton(QStringLiteral("+"), 1);
+    auto *decrease = makeStepButton(QStringLiteral("−"), -1);
+    increase->setToolTip(tr("Увеличить размер (+)"));
+    decrease->setToolTip(tr("Уменьшить размер (−)"));
+    layout->addWidget(increase);
     layout->addWidget(m_sizeLabel);
-    layout->addWidget(makeStepButton(QStringLiteral("−"), -1));
+    layout->addWidget(decrease);
 
     layout->addWidget(makeSeparator(this));
 
@@ -204,6 +249,28 @@ PdfTool PdfToolBar::tool() const{
 
 void PdfToolBar::reset(){
     m_panButton->click();
+}
+
+bool PdfToolBar::handleKey(int key){
+    if(key == Qt::Key_Plus || key == Qt::Key_Equal){
+        changeSize(1);
+        return true;
+    }
+    if(key == Qt::Key_Minus || key == Qt::Key_Underscore){
+        changeSize(-1);
+        return true;
+    }
+    for(const ToolKey &toolKey : kToolKeys){
+        if(key != toolKey.latin && key != toolKey.cyrillic) continue;
+        m_tools->button(static_cast<int>(toolKey.tool))->click();
+        return true;
+    }
+    return false;
+}
+
+void PdfToolBar::setShortcutsVisible(bool visible){
+    for(QAbstractButton *button : m_tools->buttons())
+        static_cast<ToolButton *>(button)->setKeyVisible(visible);
 }
 
 void PdfToolBar::setStyle(const PdfStyle &style){

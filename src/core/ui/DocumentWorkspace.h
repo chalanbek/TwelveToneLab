@@ -26,6 +26,7 @@ public:
     void markSaved();
     bool importPdf(const QString &path);
     void clearPanelFocus();
+    bool handlePdfKey(int key);
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);

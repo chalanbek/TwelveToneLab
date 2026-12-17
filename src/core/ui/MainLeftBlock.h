@@ -12,6 +12,7 @@ public:
 
     PdfPanel *pdfPanel() const;
     void showPdfPage();
+    bool isPdfPageShown() const;
 
 private:
     void connectSignals();

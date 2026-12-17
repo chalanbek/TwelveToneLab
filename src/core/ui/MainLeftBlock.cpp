@@ -33,6 +33,10 @@ void MainLeftBlock::showPdfPage(){
     ui->stackedWidget->setCurrentWidget(ui->page1);
 }
 
+bool MainLeftBlock::isPdfPageShown() const{
+    return ui->stackedWidget->currentWidget() == ui->page1;
+}
+
 void MainLeftBlock::connectSignals(){
     connect(ui->leftPanelTabsButtonGroup, &QButtonGroup::idClicked,
             ui->stackedWidget, &QStackedWidget::setCurrentIndex);
