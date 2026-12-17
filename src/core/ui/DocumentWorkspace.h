@@ -25,6 +25,7 @@ public:
     void redo();
     void markSaved();
     bool importPdf(const QString &path);
+    bool importMidi(const QString &path);
     void clearPanelFocus();
     bool handlePdfKey(int key);
 
@@ -48,6 +49,8 @@ private:
     void updateModified();
     void connectPdfPanel();
     void syncPdf();
+    void connectMidiPanel();
+    void syncMidi();
 
     Ui_DocumentWorkspace *ui;
 

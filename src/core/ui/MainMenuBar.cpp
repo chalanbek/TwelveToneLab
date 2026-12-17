@@ -153,6 +153,8 @@ void MainMenuBar::buildFileMenu()
     QMenu *importMenu = menu->addMenu(tr("Импорт"));
     m_importPdfAction = makeAction(importMenu, tr("PDF…"), QKeySequence(QStringLiteral("Ctrl+I")),
                                    &MainMenuBar::importPdfRequested);
+    m_importMidiAction = makeAction(importMenu, tr("MIDI…"), QKeySequence(QStringLiteral("Ctrl+M")),
+                                    &MainMenuBar::importMidiRequested);
 
     QMenu *exportMenu = menu->addMenu(tr("Экспорт"));
     addItem(exportMenu, tr("Результаты (CSV)"));
@@ -299,6 +301,7 @@ void MainMenuBar::showLeftPanel()
 void MainMenuBar::setImportEnabled(bool enabled)
 {
     m_importPdfAction->setEnabled(enabled);
+    m_importMidiAction->setEnabled(enabled);
 }
 
 void MainMenuBar::setSaveEnabled(bool enabled)

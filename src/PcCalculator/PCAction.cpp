@@ -126,3 +126,18 @@ bool SetPdfStyleAction::execute(PCContext &context){
 void SetPdfStyleAction::cancel(PCContext &context){
     context.setPdfStyle(m_previous);
 }
+
+ReplaceMidiAction::ReplaceMidiAction(const PCString &path) : m_path(path){}
+
+bool ReplaceMidiAction::execute(PCContext &context){
+    if(context.getMidi().path == m_path) return false;
+    m_previous = context.getMidi();
+    MidiState midi;
+    midi.path = m_path;
+    context.setMidi(midi);
+    return true;
+}
+
+void ReplaceMidiAction::cancel(PCContext &context){
+    context.setMidi(m_previous);
+}

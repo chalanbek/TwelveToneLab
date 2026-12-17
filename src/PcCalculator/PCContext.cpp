@@ -200,3 +200,5 @@ void PCContext::addPdfMark(const PdfMark &mark){ m_pdf.marks.push_back(mark); }
 void PCContext::removeLastPdfMark(){ if(!m_pdf.marks.empty()) m_pdf.marks.pop_back(); }
 const PdfStyle &PCContext::getPdfStyle() const{ return m_pdfStyle; }
 void PCContext::setPdfStyle(const PdfStyle &style){ m_pdfStyle = style; }
+const MidiState &PCContext::getMidi() const{ return m_midi; }
+void PCContext::setMidi(const MidiState &midi){ m_midi = midi; }

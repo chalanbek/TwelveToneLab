@@ -234,6 +234,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::saveRequested,      this, &MainWindow::saveCurrentFile);
     connect(m_menuBar, &MainMenuBar::saveAsRequested,    this, &MainWindow::saveCurrentFileAs);
     connect(m_menuBar, &MainMenuBar::importPdfRequested, this, &MainWindow::importPdf);
+    connect(m_menuBar, &MainMenuBar::importMidiRequested, this, &MainWindow::importMidi);
     connect(m_menuBar, &MainMenuBar::closeTabRequested,  this, [this]{
         closeFileTab(ui->fileTabs->currentIndex());
     });
@@ -475,6 +476,29 @@ void MainWindow::importPdf(){
     if(!workspace->importPdf(path)){
         QMessageBox::warning(this, tr("Импорт PDF"),
                              tr("Не удалось открыть «%1». Файл повреждён, защищён паролем или не является PDF.")
+                                 .arg(QFileInfo(path).fileName()));
+        return;
+    }
+    m_menuBar->showLeftPanel();
+}
+
+void MainWindow::importMidi(){
+    DocumentWorkspace *workspace = currentWorkspace();
+    if(!workspace || m_confirmOverlay->isVisible()) return;
+
+    const QString directoryKey = QStringLiteral("paths/lastMidiDirectory");
+    QSettings settings;
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Импорт MIDI"),
+        settings.value(directoryKey,
+                       QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString(),
+        tr("Файлы MIDI (*.mid *.midi *.MID *.MIDI)"));
+    if(path.isEmpty()) return;
+    settings.setValue(directoryKey, QFileInfo(path).absolutePath());
+
+    if(!workspace->importMidi(path)){
+        QMessageBox::warning(this, tr("Импорт MIDI"),
+                             tr("Не удалось открыть «%1». Файл повреждён или его формат не поддерживается.")
                                  .arg(QFileInfo(path).fileName()));
         return;
     }

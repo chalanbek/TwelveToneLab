@@ -10,6 +10,7 @@ add_library(pc_calculator STATIC
     PCAction.cpp PCAction.h
     PCDefines.h
     PdfState.h
+    MidiState.h
 )
 
 add_library(my_project::pc_calculator ALIAS pc_calculator)

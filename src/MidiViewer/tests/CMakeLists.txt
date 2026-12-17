@@ -1,6 +1,7 @@
 add_executable(midi_viewer_tests
     test_midi_reader.cpp
     test_midi_selection.cpp
+    test_midi_time.cpp
 )
 
 target_link_libraries(midi_viewer_tests

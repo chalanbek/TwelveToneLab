@@ -26,6 +26,7 @@ signals:
     void saveAsRequested();
     void exportRequested();
     void importPdfRequested();
+    void importMidiRequested();
     void closeTabRequested();
     void settingsRequested();
     void exitRequested();
@@ -69,6 +70,7 @@ private:
 
     QAction *m_saveAction = nullptr;
     QAction *m_importPdfAction = nullptr;
+    QAction *m_importMidiAction = nullptr;
     QAction *m_leftPanelAction = nullptr;
     QList<QAction *> m_matrixActions;
 };

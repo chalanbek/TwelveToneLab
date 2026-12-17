@@ -5,6 +5,7 @@
 #include "PCDefines.h"
 #include "PCResult.h"
 #include "PdfState.h"
+#include "MidiState.h"
 
 /**
  * @brief A class representing the primary interfaces for user interaction with sets of pitch classes.
@@ -208,6 +209,9 @@ public:
     const PdfStyle &getPdfStyle() const;
     void setPdfStyle(const PdfStyle &style);
 
+    const MidiState &getMidi() const;
+    void setMidi(const MidiState &midi);
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
@@ -262,4 +266,5 @@ private:
     std::vector<PCResult> m_results;                         /// Results recorded for the current document.
     PdfState m_pdf;
     PdfStyle m_pdfStyle;
+    MidiState m_midi;
 };

@@ -3,6 +3,7 @@
 #include "PCDefines.h"
 #include "PCResult.h"
 #include "PdfState.h"
+#include "MidiState.h"
 
 class PCContext;
 
@@ -171,4 +172,16 @@ public:
 private:
     PdfStyle m_style;
     PdfStyle m_previous;
+};
+
+class ReplaceMidiAction final : public PCAction{
+public:
+    explicit ReplaceMidiAction(const PCString &path);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    PCString m_path;
+    MidiState m_previous;
 };

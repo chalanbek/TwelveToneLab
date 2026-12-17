@@ -6,6 +6,7 @@
 #include "../../PcCalculator/ui/ResultsPanel.h"
 #include "PdfViewer/ui/PdfPageView.h"
 #include "PdfViewer/ui/PdfPanel.h"
+#include "MidiViewer/ui/MidiPanel.h"
 
 #include <QApplication>
 #include <QStringList>
@@ -47,6 +48,7 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
     m_leftBlock = new MainLeftBlock(ui->leftPanel);
     ui->leftLayout->addWidget(m_leftBlock);
     connectPdfPanel();
+    connectMidiPanel();
 
     m_calcWidget = new PCCalcWidget(&m_context, ui->rightPanel);
     ui->rightLayout->addWidget(m_calcWidget, 1);
@@ -133,6 +135,35 @@ void DocumentWorkspace::syncPdf(){
     m_leftBlock->pdfPanel()->setState(m_context.getPdf(), m_context.getPdfStyle());
 }
 
+void DocumentWorkspace::connectMidiPanel(){
+    MidiPanel *panel = m_leftBlock->midiPanel();
+    connect(panel, &MidiPanel::closeRequested, this, [this]{
+        perform(std::make_unique<ReplaceMidiAction>(PCString()));
+    });
+    connect(panel, &MidiPanel::fileDropped, this, [this, panel](const QString &path){
+        if(!importMidi(path)) panel->showOpenError(path);
+    });
+    connect(panel, &MidiPanel::stateEdited, this, [this](const MidiState &state){
+        m_context.setMidi(state);
+    });
+    connect(panel, &MidiPanel::fillRequested, this, [this](const PCVector &pcs){
+        perform(std::make_unique<ApplyCheckBoxesAction>(pcs));
+        m_calcWidget->refresh();
+    });
+    syncMidi();
+}
+
+bool DocumentWorkspace::importMidi(const QString &path){
+    if(!MidiPanel::canOpen(path)) return false;
+    perform(std::make_unique<ReplaceMidiAction>(path.toStdString()));
+    m_leftBlock->showMidiPage();
+    return true;
+}
+
+void DocumentWorkspace::syncMidi(){
+    m_leftBlock->midiPanel()->setState(m_context.getMidi());
+}
+
 void DocumentWorkspace::createResultsPanel(){
     m_resultsPanel = new ResultsPanel(ui->rightPanel);
     for(const PCResult &result : m_context.getResults())
@@ -156,6 +187,7 @@ void DocumentWorkspace::perform(std::unique_ptr<PCAction> action){
     if(m_history.execute(std::move(action)) && m_context.getResults().size() > count)
         m_resultsPanel->addResult(m_context.getResults().back());
     syncPdf();
+    syncMidi();
     updateModified();
 }
 
@@ -196,6 +228,7 @@ void DocumentWorkspace::rebuildViews(){
     old->deleteLater();
     m_calcWidget->refresh();
     syncPdf();
+    syncMidi();
 }
 
 DocumentWorkspace::~DocumentWorkspace(){

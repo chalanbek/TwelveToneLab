@@ -52,7 +52,7 @@
         <cursorShape>PointingHandCursor</cursorShape>
        </property>
        <property name="text">
-        <string>Раздел 2</string>
+        <string>MIDI</string>
        </property>
        <property name="checkable">
         <bool>true</bool>
@@ -116,16 +116,18 @@
      </widget>
      <widget class="QWidget" name="page2">
       <layout class="QVBoxLayout" name="page2Layout">
-       <item>
-        <widget class="QLabel" name="page2Label">
-         <property name="text">
-          <string>Содержимое раздела 2</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
-         </property>
-        </widget>
-       </item>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
       </layout>
      </widget>
      <widget class="QWidget" name="page3">

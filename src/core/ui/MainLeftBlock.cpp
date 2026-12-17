@@ -1,6 +1,7 @@
 #include "MainLeftBlock.h"
 #include "ui_MainLeftBlock.h"
 #include "PdfViewer/ui/PdfPanel.h"
+#include "MidiViewer/ui/MidiPanel.h"
 
 #include <QButtonGroup>
 #include <QStackedWidget>
@@ -12,6 +13,9 @@ MainLeftBlock::MainLeftBlock(QWidget *parent)
 
     m_pdfPanel = new PdfPanel(ui->page1);
     ui->page1Layout->addWidget(m_pdfPanel);
+
+    m_midiPanel = new MidiPanel(ui->page2);
+    ui->page2Layout->addWidget(m_midiPanel);
 
     ui->leftPanelTabsButtonGroup->setId(ui->btnPage1, 0);
     ui->leftPanelTabsButtonGroup->setId(ui->btnPage2, 1);
@@ -35,6 +39,15 @@ void MainLeftBlock::showPdfPage(){
 
 bool MainLeftBlock::isPdfPageShown() const{
     return ui->stackedWidget->currentWidget() == ui->page1;
+}
+
+MidiPanel *MainLeftBlock::midiPanel() const{
+    return m_midiPanel;
+}
+
+void MainLeftBlock::showMidiPage(){
+    ui->btnPage2->setChecked(true);
+    ui->stackedWidget->setCurrentWidget(ui->page2);
 }
 
 void MainLeftBlock::connectSignals(){
