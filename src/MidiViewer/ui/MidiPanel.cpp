@@ -1,4 +1,5 @@
 #include "MidiPanel.h"
+#include "TimeEdit.h"
 #include "MidiViewer/MidiReader.h"
 #include "MidiViewer/MidiSelection.h"
 #include "MidiViewer/MidiTime.h"
@@ -6,11 +7,12 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileInfo>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLineEdit>
 #include <QListWidget>
 #include <QMimeData>
+#include <QPainter>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QToolButton>
@@ -20,10 +22,10 @@
 
 namespace {
 constexpr int kSpacing     = 8;
-constexpr int kTimeWidth   = 110;
 constexpr int kButtonSize  = 28;
 
 constexpr const char *kPanelStyle = R"QSS(
+QLabel { background: transparent; }
 QLabel#midiName { font-size: 12pt; font-weight: 600; }
 QLabel#midiMuted { color: #8b93a1; }
 QLabel#midiError { color: #ff7b7b; }
@@ -100,7 +102,9 @@ MidiPanel::MidiPanel(QWidget *parent)
 
 QWidget *MidiPanel::buildEmptyPage(){
     auto *page = new QWidget(this);
+    page->installEventFilter(this);
     auto *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(16, 16, 16, 16);
     layout->addStretch();
     auto *hint = makeLabel(tr("Перетащите MIDI сюда\nили Файл → Импорт → MIDI…"), "midiMuted", page);
     hint->setAlignment(Qt::AlignCenter);
@@ -157,20 +161,17 @@ QWidget *MidiPanel::buildSongPage(){
     tracksLayout->addLayout(trackButtons);
     layout->addWidget(m_tracksBox, 1);
 
-    auto *range = new QHBoxLayout;
-    m_fromEdit = new QLineEdit(page);
-    m_toEdit = new QLineEdit(page);
-    for(QLineEdit *edit : {m_fromEdit, m_toEdit}){
-        edit->setFixedWidth(kTimeWidth);
-        edit->setToolTip(tr("Секунды или минуты:секунды, например 1:05.250"));
-    }
+    auto *range = new QGridLayout;
+    range->setHorizontalSpacing(kSpacing);
+    m_fromEdit = new TimeEdit(page);
+    m_toEdit = new TimeEdit(page);
     auto *wholeButton = makeButton(tr("весь файл"), "secondary", page);
-    range->addWidget(new QLabel(tr("Начало:"), page));
-    range->addWidget(m_fromEdit);
-    range->addWidget(new QLabel(tr("Конец:"), page));
-    range->addWidget(m_toEdit);
-    range->addWidget(wholeButton);
-    range->addStretch();
+    range->addWidget(new QLabel(tr("Начало:"), page), 0, 0);
+    range->addWidget(m_fromEdit, 0, 1);
+    range->addWidget(new QLabel(tr("Конец:"), page), 1, 0);
+    range->addWidget(m_toEdit, 1, 1);
+    range->addWidget(wholeButton, 1, 2);
+    range->setColumnStretch(3, 1);
     layout->addLayout(range);
 
     m_errorLabel = makeLabel(QString(), "midiError", page);
@@ -190,8 +191,9 @@ QWidget *MidiPanel::buildSongPage(){
     connect(m_trackList, &QListWidget::itemChanged, this, [this]{ commitTracks(); });
     connect(allButton, &QPushButton::clicked, this, [this]{ checkAll(true); });
     connect(noneButton, &QPushButton::clicked, this, [this]{ checkAll(false); });
-    connect(m_fromEdit, &QLineEdit::editingFinished, this, &MidiPanel::commitRange);
-    connect(m_toEdit, &QLineEdit::editingFinished, this, &MidiPanel::commitRange);
+    connect(m_fromEdit, &TimeEdit::edited, this, &MidiPanel::commitRange);
+    connect(m_toEdit, &TimeEdit::edited, this, &MidiPanel::commitRange);
+    connect(m_fromEdit, &TimeEdit::completed, m_toEdit, &TimeEdit::focusFirst);
     connect(wholeButton, &QPushButton::clicked, this, &MidiPanel::selectWholeFile);
     connect(static_cast<QPushButton *>(m_fillButton), &QPushButton::clicked, this, &MidiPanel::fill);
     return page;
@@ -263,8 +265,11 @@ void MidiPanel::showState(){
         const bool on = std::find(m_state.tracks.begin(), m_state.tracks.end(), i) != m_state.tracks.end();
         m_trackList->item(i)->setCheckState(on ? Qt::Checked : Qt::Unchecked);
     }
-    m_fromEdit->setText(QString::fromStdString(MidiTime::format(m_state.from)));
-    m_toEdit->setText(QString::fromStdString(MidiTime::format(m_state.to)));
+    for(TimeEdit *edit : {m_fromEdit, m_toEdit})
+        edit->setHoursVisible(m_song->duration >= 3600.0);
+    m_fromEdit->setSeconds(m_state.from);
+    m_toEdit->setSeconds(m_state.to);
+    m_errorLabel->hide();
     updatePreview();
 }
 
@@ -277,31 +282,23 @@ void MidiPanel::commitTracks(){
 }
 
 void MidiPanel::commitRange(){
-    if(!m_song || (!m_fromEdit->isModified() && !m_toEdit->isModified())) return;
+    if(!m_song) return;
+    for(TimeEdit *edit : {m_fromEdit, m_toEdit})
+        if(edit->seconds() > m_song->duration) edit->setSeconds(m_song->duration);
 
-    double from = m_state.from;
-    double to = m_state.to;
-    bool valid = true;
-    auto read = [&](QLineEdit *edit, double &value){
-        if(!edit->isModified()) return;
-        const auto parsed = MidiTime::parse(edit->text().toStdString());
-        if(parsed) value = std::min(*parsed, m_song->duration);
-        else valid = false;
-    };
-    read(m_fromEdit, from);
-    read(m_toEdit, to);
-
-    QString error;
-    if(!valid) error = tr("Неверный формат времени");
-    else if(from >= to) error = tr("Начало должно быть раньше конца");
-    if(error.isEmpty()){
-        m_state.from = from;
-        m_state.to = to;
-        emit stateEdited(m_state);
+    const double from = m_fromEdit->seconds();
+    const double to = m_toEdit->seconds();
+    if(from >= to){
+        m_errorLabel->setText(tr("Начало должно быть раньше конца"));
+        m_errorLabel->show();
+        m_fillButton->setEnabled(false);
+        return;
     }
-    m_errorLabel->setText(error);
-    m_errorLabel->setVisible(!error.isEmpty());
-    showState();
+    m_errorLabel->hide();
+    m_state.from = from;
+    m_state.to = to;
+    emit stateEdited(m_state);
+    updatePreview();
 }
 
 void MidiPanel::checkAll(bool checked){
@@ -319,7 +316,6 @@ void MidiPanel::selectWholeFile(){
     if(!m_song) return;
     m_state.from = 0.0;
     m_state.to = m_song->duration;
-    m_errorLabel->hide();
     emit stateEdited(m_state);
     showState();
 }
@@ -351,7 +347,7 @@ void MidiPanel::updatePreview(){
             text += tr("\nНомер Форта определён только для наборов из 3–9 классов");
     }
     m_previewLabel->setText(text);
-    m_fillButton->setEnabled(pcs.size() > 0);
+    m_fillButton->setEnabled(pcs.size() > 0 && m_errorLabel->isHidden());
 }
 
 void MidiPanel::fill(){
@@ -377,12 +373,38 @@ QString MidiPanel::droppedPath(const QDropEvent *event) const{
 }
 
 void MidiPanel::dragEnterEvent(QDragEnterEvent *event){
-    if(!droppedPath(event).isEmpty()) event->acceptProposedAction();
+    if(droppedPath(event).isEmpty()) return;
+    setDropHighlighted(true);
+    event->acceptProposedAction();
+}
+
+void MidiPanel::dragLeaveEvent(QDragLeaveEvent *event){
+    setDropHighlighted(false);
+    event->accept();
 }
 
 void MidiPanel::dropEvent(QDropEvent *event){
     const QString path = droppedPath(event);
+    setDropHighlighted(false);
     if(path.isEmpty()) return;
     event->acceptProposedAction();
     emit fileDropped(path);
+}
+
+void MidiPanel::setDropHighlighted(bool highlighted){
+    m_dropHighlighted = highlighted;
+    m_emptyPage->update();
+}
+
+bool MidiPanel::eventFilter(QObject *watched, QEvent *event){
+    if(watched == m_emptyPage && event->type() == QEvent::Paint){
+        QPainter p(m_emptyPage);
+        p.fillRect(m_emptyPage->rect(), QColor(QStringLiteral("#14161b")));
+        if(m_dropHighlighted){
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(QPen(QColor(QStringLiteral("#6c8cff")), 2, Qt::DashLine));
+            p.drawRoundedRect(QRectF(m_emptyPage->rect()).adjusted(4, 4, -4, -4), 12, 12);
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }

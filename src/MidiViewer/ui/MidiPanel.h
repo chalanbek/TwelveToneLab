@@ -6,9 +6,9 @@
 #include "PcCalculator/PCPitches.h"
 
 class QLabel;
-class QLineEdit;
 class QListWidget;
 class QToolButton;
+class TimeEdit;
 
 class MidiPanel : public QWidget {
     Q_OBJECT
@@ -27,7 +27,9 @@ signals:
 
 protected:
     void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     QWidget *buildEmptyPage();
@@ -41,6 +43,7 @@ private:
     void selectWholeFile();
     void updatePreview();
     void fill();
+    void setDropHighlighted(bool highlighted);
     PCPitches selectedPitches() const;
     QString droppedPath(const QDropEvent *event) const;
 
@@ -54,9 +57,10 @@ private:
     QToolButton *m_tracksToggle = nullptr;
     QWidget *m_tracksBox = nullptr;
     QListWidget *m_trackList = nullptr;
-    QLineEdit *m_fromEdit = nullptr;
-    QLineEdit *m_toEdit = nullptr;
+    TimeEdit *m_fromEdit = nullptr;
+    TimeEdit *m_toEdit = nullptr;
     QLabel *m_errorLabel = nullptr;
     QLabel *m_previewLabel = nullptr;
     QWidget *m_fillButton = nullptr;
+    bool m_dropHighlighted = false;
 };

@@ -1,28 +1,32 @@
 #include "MidiTime.h"
 
 #include <cmath>
-#include <regex>
 
 namespace MidiTime{
 
-std::optional<double> parse(const std::string &text){
-    static const std::regex pattern(R"(^\s*(?:(\d{1,4}):)?(\d{1,6})(?:[.,](\d{1,6}))?\s*$)");
-    std::smatch match;
-    if(!std::regex_match(text, match, pattern)) return std::nullopt;
+Parts split(double seconds){
+    const long long total = std::llround(std::fmax(seconds, 0.0) * 1000.0);
+    return {static_cast<int>(total / 3600000),
+            static_cast<int>(total / 60000 % 60),
+            static_cast<int>(total / 1000 % 60),
+            static_cast<int>(total % 1000)};
+}
 
-    double seconds = std::stod(match[2].str());
-    if(match[3].matched)
-        seconds += std::stod(match[3].str()) / std::pow(10.0, static_cast<double>(match[3].length()));
-    if(!match[1].matched) return seconds;
-
-    if(seconds >= 60.0) return std::nullopt;
-    return std::stod(match[1].str()) * 60.0 + seconds;
+double join(const Parts &parts){
+    return parts.hours * 3600.0 + parts.minutes * 60.0 + parts.seconds + parts.milliseconds / 1000.0;
 }
 
 std::string format(double seconds){
-    const long long total = std::llround(std::fmax(seconds, 0.0) * 1000.0);
-    const std::string rest = std::to_string(100000 + total % 60000);
-    return std::to_string(total / 60000) + ':' + rest.substr(1, 2) + '.' + rest.substr(3, 3);
+    const Parts parts = split(seconds);
+    auto pad = [](int value, std::size_t width){
+        std::string text = std::to_string(value);
+        if(text.size() < width) text.insert(0, width - text.size(), '0');
+        return text;
+    };
+    std::string result = pad(parts.minutes, parts.hours ? 2 : 1) + ':' + pad(parts.seconds, 2)
+                       + '.' + pad(parts.milliseconds, 3);
+    if(parts.hours) result.insert(0, std::to_string(parts.hours) + ':');
+    return result;
 }
 
 }
