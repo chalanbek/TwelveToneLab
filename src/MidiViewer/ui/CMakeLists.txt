@@ -1,6 +1,7 @@
 add_library(midi_viewer_ui STATIC
     MidiPanel.cpp MidiPanel.h
     TimeEdit.cpp  TimeEdit.h
+    PianoRollView.cpp PianoRollView.h
 )
 add_library(my_project::midi_viewer_ui ALIAS midi_viewer_ui)
 

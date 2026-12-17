@@ -1,5 +1,6 @@
 #include "MidiPanel.h"
 #include "TimeEdit.h"
+#include "PianoRollView.h"
 #include "MidiViewer/MidiReader.h"
 #include "MidiViewer/MidiSelection.h"
 #include "MidiViewer/MidiTime.h"
@@ -9,10 +10,12 @@
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QListWidget>
 #include <QMimeData>
 #include <QPainter>
+#include <QPixmap>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QToolButton>
@@ -23,6 +26,8 @@
 namespace {
 constexpr int kSpacing     = 8;
 constexpr int kButtonSize  = 28;
+constexpr int kTrackListHeight = 120;
+constexpr int kSwatchSize  = 12;
 
 constexpr const char *kPanelStyle = R"QSS(
 QLabel { background: transparent; }
@@ -151,6 +156,8 @@ QWidget *MidiPanel::buildSongPage(){
     tracksLayout->setSpacing(kSpacing);
     m_trackList = new QListWidget(m_tracksBox);
     m_trackList->setSelectionMode(QAbstractItemView::NoSelection);
+    m_trackList->setMaximumHeight(kTrackListHeight);
+    m_trackList->setIconSize(QSize(kSwatchSize, kSwatchSize));
     tracksLayout->addWidget(m_trackList, 1);
     auto *trackButtons = new QHBoxLayout;
     auto *allButton = makeButton(tr("выбрать все"), "secondary", m_tracksBox);
@@ -159,7 +166,28 @@ QWidget *MidiPanel::buildSongPage(){
     trackButtons->addWidget(noneButton);
     trackButtons->addStretch();
     tracksLayout->addLayout(trackButtons);
-    layout->addWidget(m_tracksBox, 1);
+    layout->addWidget(m_tracksBox);
+
+    auto *rollBar = new QHBoxLayout;
+    rollBar->setSpacing(kSpacing);
+    auto *zoomOut = makeButton(QStringLiteral("−"), "secondary", page);
+    auto *zoomIn = makeButton(QStringLiteral("+"), "secondary", page);
+    auto *fitButton = makeButton(tr("вписать"), "secondary", page);
+    zoomOut->setToolTip(tr("Уменьшить масштаб"));
+    zoomIn->setToolTip(tr("Увеличить масштаб"));
+    for(QPushButton *button : {zoomOut, zoomIn}){
+        button->setFixedSize(kButtonSize, kButtonSize);
+        button->setStyleSheet(QStringLiteral("padding: 0px;"));
+    }
+    auto *rollHint = makeLabel(tr("Перетащите по нотам, чтобы выделить промежуток. Ctrl + колесо — масштаб."), "midiMuted", page);
+    rollBar->addWidget(zoomOut);
+    rollBar->addWidget(zoomIn);
+    rollBar->addWidget(fitButton);
+    rollBar->addWidget(rollHint, 1);
+    layout->addLayout(rollBar);
+
+    m_roll = new PianoRollView(page);
+    layout->addWidget(m_roll, 1);
 
     auto *range = new QGridLayout;
     range->setHorizontalSpacing(kSpacing);
@@ -181,7 +209,6 @@ QWidget *MidiPanel::buildSongPage(){
     layout->addWidget(m_previewLabel);
     m_fillButton = makeButton(tr("заполнить сет"), "primary", page);
     layout->addWidget(m_fillButton, 0, Qt::AlignLeft);
-    layout->addStretch();
 
     connect(closeButton, &QPushButton::clicked, this, &MidiPanel::closeRequested);
     connect(m_tracksToggle, &QToolButton::toggled, this, [this](bool open){
@@ -195,6 +222,18 @@ QWidget *MidiPanel::buildSongPage(){
     connect(m_toEdit, &TimeEdit::edited, this, &MidiPanel::commitRange);
     connect(m_fromEdit, &TimeEdit::completed, m_toEdit, &TimeEdit::focusFirst);
     connect(wholeButton, &QPushButton::clicked, this, &MidiPanel::selectWholeFile);
+    connect(zoomOut, &QPushButton::clicked, m_roll, &PianoRollView::zoomOut);
+    connect(zoomIn, &QPushButton::clicked, m_roll, &PianoRollView::zoomIn);
+    connect(fitButton, &QPushButton::clicked, m_roll, &PianoRollView::fitAll);
+    connect(m_roll, &PianoRollView::rangeEdited, this, [this](double from, double to){
+        m_state.from = from;
+        m_state.to = to;
+        m_fromEdit->setSeconds(from);
+        m_toEdit->setSeconds(to);
+        m_errorLabel->hide();
+        emit stateEdited(m_state);
+        updatePreview();
+    });
     connect(static_cast<QPushButton *>(m_fillButton), &QPushButton::clicked, this, &MidiPanel::fill);
     return page;
 }
@@ -223,6 +262,7 @@ void MidiPanel::setState(const MidiState &state){
 
 void MidiPanel::load(){
     m_song.reset();
+    m_roll->setSong(nullptr);
     m_emptyError->clear();
     m_errorLabel->hide();
     if(!m_state.path.empty()){
@@ -239,6 +279,7 @@ void MidiPanel::load(){
     m_durationLabel->setText(QString::fromStdString(MidiTime::format(m_song->duration)));
     m_tracksToggle->setChecked(true);
     fillTracks();
+    m_roll->setSong(&*m_song);
 }
 
 void MidiPanel::fillTracks(){
@@ -256,6 +297,9 @@ void MidiPanel::fillTracks(){
         item->setFlags(track.isDrums() ? Qt::ItemIsUserCheckable
                                        : Qt::ItemIsUserCheckable | Qt::ItemIsEnabled);
         item->setCheckState(Qt::Unchecked);
+        QPixmap swatch(kSwatchSize, kSwatchSize);
+        swatch.fill(track.isDrums() ? QColor(QStringLiteral("#5b6270")) : PianoRollView::trackColor(static_cast<int>(i)));
+        item->setIcon(QIcon(swatch));
     }
 }
 
@@ -270,6 +314,8 @@ void MidiPanel::showState(){
     m_fromEdit->setSeconds(m_state.from);
     m_toEdit->setSeconds(m_state.to);
     m_errorLabel->hide();
+    m_roll->setTracks(m_state.tracks);
+    m_roll->setRange(m_state.from, m_state.to);
     updatePreview();
 }
 
@@ -277,6 +323,7 @@ void MidiPanel::commitTracks(){
     m_state.tracks.clear();
     for(int i = 0; i < m_trackList->count(); ++i)
         if(m_trackList->item(i)->checkState() == Qt::Checked) m_state.tracks.push_back(i);
+    m_roll->setTracks(m_state.tracks);
     emit stateEdited(m_state);
     updatePreview();
 }
@@ -297,6 +344,7 @@ void MidiPanel::commitRange(){
     m_errorLabel->hide();
     m_state.from = from;
     m_state.to = to;
+    m_roll->setRange(from, to);
     emit stateEdited(m_state);
     updatePreview();
 }

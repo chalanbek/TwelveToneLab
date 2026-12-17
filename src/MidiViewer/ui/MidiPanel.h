@@ -7,6 +7,7 @@
 
 class QLabel;
 class QListWidget;
+class PianoRollView;
 class QToolButton;
 class TimeEdit;
 
@@ -57,6 +58,7 @@ private:
     QToolButton *m_tracksToggle = nullptr;
     QWidget *m_tracksBox = nullptr;
     QListWidget *m_trackList = nullptr;
+    PianoRollView *m_roll = nullptr;
     TimeEdit *m_fromEdit = nullptr;
     TimeEdit *m_toEdit = nullptr;
     QLabel *m_errorLabel = nullptr;
