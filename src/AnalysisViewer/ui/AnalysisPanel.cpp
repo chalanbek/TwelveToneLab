@@ -208,6 +208,8 @@ protected:
         if(event->button() == Qt::LeftButton){
             m_press = event->position().toPoint();
             m_pressed = true;
+            event->accept();
+            return;
         }
         QFrame::mousePressEvent(event);
     }
@@ -233,6 +235,7 @@ protected:
         m_dragging = false;
         if(wasDragging){
             if(onDragEnd) onDragEnd(this, event->position().toPoint());
+            event->accept();
             return;
         }
         QFrame::mouseReleaseEvent(event);
