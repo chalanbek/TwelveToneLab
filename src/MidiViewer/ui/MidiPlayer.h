@@ -49,6 +49,7 @@ private:
     double playbackEnd() const;
     void applyRange();
     bool ensureSink();
+    void releaseSink();
     bool ensureSoundFont();
     void tick();
     void setState(State state);

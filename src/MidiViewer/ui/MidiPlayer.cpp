@@ -70,7 +70,16 @@ MidiPlayer::MidiPlayer(QObject *parent)
 }
 
 MidiPlayer::~MidiPlayer(){
-    if(m_sink) m_sink->stop();
+    releaseSink();
+}
+
+void MidiPlayer::releaseSink(){
+    if(!m_sink) return;
+    QAudioSink *sink = m_sink;
+    m_sink = nullptr;
+    sink->disconnect(this);
+    sink->stop();
+    sink->deleteLater();
 }
 
 QString MidiPlayer::findSoundFont(){
@@ -93,6 +102,7 @@ void MidiPlayer::setSong(const MidiSong *song){
     stop();
     m_song = song;
     m_synth->setSong(song);
+    m_tracks.clear();
     m_from = 0.0;
     m_to = song ? song->duration : 0.0;
     m_cursor = -1.0;
@@ -204,6 +214,11 @@ bool MidiPlayer::ensureSink(){
     m_synth->setSampleRate(format.sampleRate());
     m_sink = new QAudioSink(device, format, this);
     m_sink->setBufferSize(static_cast<qsizetype>(format.sampleRate() * kFrameBytes * kBufferSeconds));
+    connect(m_sink, &QAudioSink::stateChanged, this, [this](QAudio::State state){
+        if(state != QAudio::StoppedState || m_state == State::Stopped) return;
+        emit errorOccurred(tr("Воспроизведение прервано: ошибка звукового устройства"));
+        stop();
+    });
     return true;
 }
 
@@ -255,7 +270,7 @@ void MidiPlayer::toggle(){
 void MidiPlayer::stop(){
     if(m_state == State::Stopped) return;
     m_timer->stop();
-    m_sink->stop();
+    releaseSink();
     m_source->close();
     m_cursor = -1.0;
     setState(State::Stopped);
