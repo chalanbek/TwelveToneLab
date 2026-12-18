@@ -324,16 +324,17 @@ QWidget *MidiPanel::buildSongPage(){
     connect(zoomOut, &QPushButton::clicked, m_roll, &PianoRollView::zoomOut);
     connect(zoomIn, &QPushButton::clicked, m_roll, &PianoRollView::zoomIn);
     connect(fitButton, &QPushButton::clicked, m_roll, &PianoRollView::fitAll);
-    connect(m_roll, &PianoRollView::rangeEdited, this, [this](double from, double to){
+    connect(m_roll, &PianoRollView::rangeEdited, this, [this](double from, double to, bool finished){
         m_state.from = from;
         m_state.to = to;
         m_fromEdit->setSeconds(from);
         m_toEdit->setSeconds(to);
         m_player->setRange(from, to);
         m_errorLabel->hide();
-        emit stateEdited(m_state);
         updatePreview();
+        if(finished) emit selectionChanged(m_state);
     });
+    connect(m_roll, &PianoRollView::rangeResetRequested, this, &MidiPanel::selectWholeFile);
     connect(static_cast<QPushButton *>(m_fillButton), &QPushButton::clicked, this, &MidiPanel::fill);
     return page;
 }
@@ -355,7 +356,7 @@ void MidiPanel::setState(const MidiState &state){
         m_state.from = 0.0;
         m_state.to = m_song->duration;
         m_state.configured = true;
-        emit stateEdited(m_state);
+        emit stateInitialized(m_state);
     }
     showState();
 }
@@ -429,7 +430,7 @@ void MidiPanel::commitTracks(){
         if(m_trackList->item(i)->checkState() == Qt::Checked) m_state.tracks.push_back(i);
     m_roll->setTracks(m_state.tracks);
     m_player->setTracks(m_state.tracks);
-    emit stateEdited(m_state);
+    emit selectionChanged(m_state);
     updatePreview();
 }
 
@@ -451,7 +452,7 @@ void MidiPanel::commitRange(){
     m_state.to = to;
     m_roll->setRange(from, to);
     m_player->setRange(from, to);
-    emit stateEdited(m_state);
+    emit selectionChanged(m_state);
     updatePreview();
 }
 
@@ -470,7 +471,7 @@ void MidiPanel::selectWholeFile(){
     if(!m_song) return;
     m_state.from = 0.0;
     m_state.to = m_song->duration;
-    emit stateEdited(m_state);
+    emit selectionChanged(m_state);
     showState();
 }
 

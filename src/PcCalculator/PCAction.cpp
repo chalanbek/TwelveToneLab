@@ -141,3 +141,24 @@ bool ReplaceMidiAction::execute(PCContext &context){
 void ReplaceMidiAction::cancel(PCContext &context){
     context.setMidi(m_previous);
 }
+
+SetMidiSelectionAction::SetMidiSelectionAction(const MidiState &state)
+    : m_tracks(state.tracks), m_from(state.from), m_to(state.to){}
+
+bool SetMidiSelectionAction::execute(PCContext &context){
+    const MidiState &current = context.getMidi();
+    if(current.path.empty() || (current.tracks == m_tracks && current.from == m_from && current.to == m_to))
+        return false;
+    m_previous = current;
+    MidiState next = current;
+    next.tracks = m_tracks;
+    next.from = m_from;
+    next.to = m_to;
+    next.configured = true;
+    context.setMidi(next);
+    return true;
+}
+
+void SetMidiSelectionAction::cancel(PCContext &context){
+    context.setMidi(m_previous);
+}

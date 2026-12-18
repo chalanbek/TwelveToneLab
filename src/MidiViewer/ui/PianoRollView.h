@@ -23,6 +23,7 @@ public:
 signals:
     void rangeEdited(double from, double to, bool finished);
     void seekRequested(double time);
+    void rangeResetRequested();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -75,5 +76,8 @@ private:
     bool m_moved = false;
     bool m_changed = false;
     QPoint m_pressPosition;
+    QPoint m_lastClickPosition;
+    quint64 m_lastClickTime = 0;
+    bool m_hasClick = false;
     int m_panValue = 0;
 };

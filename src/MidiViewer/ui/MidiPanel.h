@@ -26,7 +26,8 @@ public:
 signals:
     void closeRequested();
     void fileDropped(const QString &path);
-    void stateEdited(const MidiState &state);
+    void stateInitialized(const MidiState &state);
+    void selectionChanged(const MidiState &state);
     void fillRequested(const PCVector &pcs);
 
 protected:

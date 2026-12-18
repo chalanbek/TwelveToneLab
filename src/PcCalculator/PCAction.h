@@ -174,6 +174,20 @@ private:
     PdfStyle m_previous;
 };
 
+class SetMidiSelectionAction final : public PCAction{
+public:
+    explicit SetMidiSelectionAction(const MidiState &state);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    std::vector<int> m_tracks;
+    double m_from;
+    double m_to;
+    MidiState m_previous;
+};
+
 class ReplaceMidiAction final : public PCAction{
 public:
     explicit ReplaceMidiAction(const PCString &path);

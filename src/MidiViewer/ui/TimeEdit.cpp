@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QRegularExpression>
@@ -79,7 +80,14 @@ bool TimeEdit::eventFilter(QObject *watched, QEvent *event){
     if(index < 0) return QWidget::eventFilter(watched, event);
     QLineEdit *field = m_fields[static_cast<std::size_t>(index)];
 
-    if(event->type() == QEvent::FocusIn){
+    if(event->type() == QEvent::ShortcutOverride){
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if(key->matches(QKeySequence::Undo) || key->matches(QKeySequence::Redo)){
+            event->ignore();
+            return true;
+        }
+    }
+    else if(event->type() == QEvent::FocusIn){
         QTimer::singleShot(0, field, &QLineEdit::selectAll);
     }
     else if(event->type() == QEvent::FocusOut){

@@ -1,6 +1,7 @@
 #include "PianoRollView.h"
 #include "MidiViewer/MidiSelection.h"
 
+#include <QApplication>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
@@ -536,12 +537,24 @@ void PianoRollView::mouseReleaseEvent(QMouseEvent *event){
         QAbstractScrollArea::mouseReleaseEvent(event);
         return;
     }
-    const bool seek = m_drag == Drag::Create && !m_moved && event->button() == Qt::LeftButton;
+    const bool created = m_drag == Drag::Create;
+    const bool click = edit && !m_moved && !m_changed;
     const bool changed = m_changed;
     m_drag = Drag::None;
     m_changed = false;
     if(changed) emitRange(true);
-    if(seek) emit seekRequested(clampTime(m_anchor));
+    if(click){
+        const QPoint position = event->position().toPoint();
+        const bool twice = m_hasClick
+            && event->timestamp() - m_lastClickTime <= static_cast<quint64>(QApplication::doubleClickInterval())
+            && (position - m_lastClickPosition).manhattanLength() <= QApplication::startDragDistance();
+        m_hasClick = !twice;
+        m_lastClickTime = event->timestamp();
+        m_lastClickPosition = position;
+        if(twice) emit rangeResetRequested();
+        else if(created) emit seekRequested(clampTime(m_anchor));
+    }
+    else m_hasClick = false;
     viewport()->update();
     updateCursor(event->position().x());
     event->accept();

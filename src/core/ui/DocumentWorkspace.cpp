@@ -9,6 +9,8 @@
 #include "MidiViewer/ui/MidiPanel.h"
 
 #include <QApplication>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QStringList>
 #include <QStyle>
 #include <algorithm>
@@ -68,6 +70,16 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
 }
 
 bool DocumentWorkspace::eventFilter(QObject *watched, QEvent *event){
+    if(event->type() == QEvent::KeyPress){
+        const auto *key = static_cast<QKeyEvent *>(event);
+        const auto *widget = qobject_cast<QWidget *>(watched);
+        if(key->key() == Qt::Key_Space && key->modifiers() == Qt::NoModifier && widget && m_leftBlock
+           && ui->leftPanel->isAncestorOf(widget) && m_leftBlock->isMidiPageShown()
+           && !qobject_cast<const QLineEdit *>(widget)){
+            if(!key->isAutoRepeat()) m_leftBlock->midiPanel()->togglePlayback();
+            return true;
+        }
+    }
     if(event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick){
         for(auto *widget = qobject_cast<QWidget *>(watched); widget; widget = widget->parentWidget()){
             if(widget != ui->leftPanel && widget != ui->rightPanel) continue;
@@ -149,8 +161,11 @@ void DocumentWorkspace::connectMidiPanel(){
     connect(panel, &MidiPanel::fileDropped, this, [this, panel](const QString &path){
         if(!importMidi(path)) panel->showOpenError(path);
     });
-    connect(panel, &MidiPanel::stateEdited, this, [this](const MidiState &state){
+    connect(panel, &MidiPanel::stateInitialized, this, [this](const MidiState &state){
         m_context.setMidi(state);
+    });
+    connect(panel, &MidiPanel::selectionChanged, this, [this](const MidiState &state){
+        perform(std::make_unique<SetMidiSelectionAction>(state));
     });
     connect(panel, &MidiPanel::fillRequested, this, [this](const PCVector &pcs){
         perform(std::make_unique<ApplyCheckBoxesAction>(pcs));
