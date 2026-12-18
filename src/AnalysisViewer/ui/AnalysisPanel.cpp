@@ -34,7 +34,7 @@ constexpr int kPaletteMinWidth = 190;
 constexpr int kPaletteMaxWidth = 260;
 constexpr int kEdgeScroll      = 28;
 constexpr int kScrollStep      = 14;
-constexpr int kEditorMinHeight = 110;
+constexpr int kEditorMinHeight = 220;
 constexpr int kToolSide        = 28;
 
 constexpr const char *kPanelStyle = R"QSS(
@@ -97,7 +97,14 @@ QLabel *makeLabel(const QString &text, const char *name, QWidget *parent){
     auto *label = new QLabel(text, parent);
     label->setObjectName(QLatin1String(name));
     label->setAttribute(Qt::WA_TransparentForMouseEvents);
+    label->setWordWrap(true);
     return label;
+}
+
+void ignoreWidth(QLabel *label){
+    QSizePolicy policy = label->sizePolicy();
+    policy.setHorizontalPolicy(QSizePolicy::Ignored);
+    label->setSizePolicy(policy);
 }
 
 QLabel *makeHint(const QString &text){
@@ -250,7 +257,7 @@ private:
     void placeActions(){
         if(!m_actions) return;
         m_actions->adjustSize();
-        m_actions->move(width() - m_actions->width() - kActionsInset, kActionsInset);
+        m_actions->move(std::max(0, width() - m_actions->width() - kActionsInset), kActionsInset);
     }
 
     QWidget *m_actions = nullptr;
@@ -436,9 +443,7 @@ AnalysisPanel::AnalysisPanel(QWidget *parent)
     root->addWidget(paletteSurface, 1);
 
     connect(addText, &QPushButton::clicked, this, [this]{
-        m_pendingTextId = m_state.nextTextId;
-        m_pendingCanvasIndex = -1;
-        emit addTextRequested();
+        addTextOnCanvas(static_cast<int>(m_state.canvas.size()));
     });
 
     rebuild();
@@ -458,7 +463,6 @@ void AnalysisPanel::setData(const AnalysisState &state, const std::vector<PCResu
 
     if(pending >= 0 && findText(pending)){
         m_editId = pending;
-        m_editOnCanvas = pendingCanvas >= 0;
         m_editCanvasIndex = pendingCanvas;
         m_draft.clear();
         m_editFocusPending = true;
@@ -483,6 +487,10 @@ void AnalysisPanel::rebuild(){
     m_editConsumed = false;
     rebuildPalette();
     rebuildCanvas();
+    if(m_editId >= 0 && !m_editConsumed && m_editCanvasIndex >= 0 && findText(m_editId)){
+        m_editCanvasIndex = -1;
+        rebuildCanvas();
+    }
     if(m_editId >= 0 && !m_editConsumed) m_editId = -1;
 }
 
@@ -515,6 +523,9 @@ void AnalysisPanel::rebuildCanvas(){
         if(!card) card = buildMissingCard(item, index);
         m_canvas->addCard(card);
     }
+    if(m_editId >= 0 && m_editCanvasIndex < 0)
+        if(const AnalysisTextBlock *block = findText(m_editId))
+            m_canvas->addCard(buildTextCard(*block, true, -1));
 }
 
 void AnalysisPanel::addTextOnCanvas(int index){
@@ -585,7 +596,8 @@ void AnalysisPanel::endDrag(QWidget *card, const QPoint &position){
     const bool fromCanvas = m_dragFromCanvas;
     const AnalysisItem item = m_dragItem;
     const int canvasIndex = m_dragCanvasIndex;
-    const int index = m_canvas->indexAt(m_canvas->mapFrom(this, panelPosition).y());
+    const int index = std::min(m_canvas->indexAt(m_canvas->mapFrom(this, panelPosition).y()),
+                               static_cast<int>(m_state.canvas.size()));
     const bool overCanvas = m_canvasSurface->geometry().contains(panelPosition);
     const bool overPalette = m_paletteSurface->geometry().contains(panelPosition);
     cancelDrag();
@@ -623,20 +635,28 @@ QWidget *AnalysisPanel::buildResultCard(const PCResult &result, bool onCanvas, i
     auto *prime = makeLabel(QString::fromStdString(result.getPrimeForm()), "detailLabel", card);
     auto *vector = makeLabel(QString::fromStdString(result.getVector()), "detailLabel", card);
 
-    auto *row = new QHBoxLayout;
-    row->setContentsMargins(0, 0, 0, 0);
-    row->addWidget(forte);
-    row->addStretch(1);
-    row->addWidget(prime);
+    for(QLabel *label : {normal, forte, prime, vector}) ignoreWidth(label);
 
     layout->addWidget(normal);
-    layout->addLayout(row);
+    if(onCanvas){
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        row->addWidget(forte);
+        row->addStretch(1);
+        row->addWidget(prime);
+        layout->addLayout(row);
+    }
+    else{
+        layout->addWidget(forte);
+        layout->addWidget(prime);
+    }
     layout->addWidget(vector);
 
     if(onCanvas && !result.getDesription().empty()){
         auto *description = makeLabel(QString::fromStdString(result.getDesription()), "descriptionLabel", card);
         description->setTextFormat(Qt::PlainText);
         description->setWordWrap(true);
+        ignoreWidth(description);
         layout->addSpacing(4);
         layout->addWidget(description);
     }
@@ -663,7 +683,7 @@ QWidget *AnalysisPanel::buildTextCard(const AnalysisTextBlock &block, bool onCan
     layout->setSpacing(0);
 
     const int id = block.id;
-    if(isEditingHere(id, onCanvas, canvasIndex)){
+    if(onCanvas && isEditingHere(id, canvasIndex)){
         card->setProperty("editing", true);
         layout->addWidget(buildEditor(id));
         m_editConsumed = true;
@@ -681,9 +701,10 @@ QWidget *AnalysisPanel::buildTextCard(const AnalysisTextBlock &block, bool onCan
         label->setTextFormat(Qt::MarkdownText);
         label->setText(QString::fromStdString(block.text));
     }
+    ignoreWidth(label);
     layout->addWidget(label);
 
-    const auto edit = [this, id, onCanvas, canvasIndex]{ startEditing(id, onCanvas, canvasIndex); };
+    const auto edit = [this, id, onCanvas, canvasIndex]{ startEditing(id, onCanvas ? canvasIndex : firstPlacement(id)); };
     if(onCanvas){
         attachDrag(card, true, AnalysisItem(), canvasIndex);
         card->onActivate = edit;
@@ -778,24 +799,31 @@ QWidget *AnalysisPanel::buildEditor(int id){
 
     if(m_editFocusPending){
         m_editFocusPending = false;
-        QTimer::singleShot(0, edit, [edit]{
+        QTimer::singleShot(0, edit, [this, edit, box]{
             edit->setFocus();
             edit->moveCursor(QTextCursor::End);
+            m_canvasScroll->ensureWidgetVisible(box);
         });
     }
     Q_UNUSED(id)
     return box;
 }
 
-bool AnalysisPanel::isEditingHere(int id, bool onCanvas, int canvasIndex) const{
-    return m_editId == id && m_editOnCanvas == onCanvas && (!onCanvas || m_editCanvasIndex == canvasIndex);
+bool AnalysisPanel::isEditingHere(int id, int canvasIndex) const{
+    return m_editId == id && m_editCanvasIndex == canvasIndex;
 }
 
-void AnalysisPanel::startEditing(int id, bool onCanvas, int canvasIndex){
+int AnalysisPanel::firstPlacement(int id) const{
+    for(size_t i = 0; i < m_state.canvas.size(); ++i)
+        if(m_state.canvas[i].type == AnalysisItem::Type::Text && m_state.canvas[i].refId == id)
+            return static_cast<int>(i);
+    return -1;
+}
+
+void AnalysisPanel::startEditing(int id, int canvasIndex){
     const AnalysisTextBlock *block = findText(id);
     if(!block) return;
     m_editId = id;
-    m_editOnCanvas = onCanvas;
     m_editCanvasIndex = canvasIndex;
     m_draft = QString::fromStdString(block->text);
     m_editFocusPending = true;

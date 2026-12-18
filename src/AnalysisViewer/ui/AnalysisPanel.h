@@ -35,10 +35,11 @@ private:
     QWidget *buildTextCard(const AnalysisTextBlock &block, bool onCanvas, int canvasIndex);
     QWidget *buildMissingCard(const AnalysisItem &item, int canvasIndex);
     QWidget *buildEditor(int id);
-    void startEditing(int id, bool onCanvas, int canvasIndex);
+    void startEditing(int id, int canvasIndex);
     void cancelEditing();
     void saveEditing();
-    bool isEditingHere(int id, bool onCanvas, int canvasIndex) const;
+    bool isEditingHere(int id, int canvasIndex) const;
+    int firstPlacement(int id) const;
     void placeAtEnd(const AnalysisItem &item);
     void addTextOnCanvas(int index);
     void attachDrag(QWidget *card, bool fromCanvas, const AnalysisItem &item, int canvasIndex);
@@ -69,7 +70,6 @@ private:
     QLabel *m_dragGhost = nullptr;
 
     int m_editId = -1;
-    bool m_editOnCanvas = false;
     int m_editCanvasIndex = -1;
     bool m_editConsumed = false;
     bool m_editFocusPending = false;
