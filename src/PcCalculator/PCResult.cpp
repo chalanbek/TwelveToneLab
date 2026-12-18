@@ -18,6 +18,8 @@ const PCString &PCResult::getNormalForm() const {return m_normalFormString;}
 const PCString &PCResult::getPrimeForm() const {return m_primeFormString;}
 const PCString &PCResult::getVector() const {return m_vectorString;}
 const PCString &PCResult::getDesription() const {return m_description;}
+int PCResult::getId() const {return m_id;}
+void PCResult::setId(int id){m_id = id;}
 
 void PCResult::formStrings(){
     m_forteNumberString = m_set.getForteNumber();

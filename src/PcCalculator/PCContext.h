@@ -6,6 +6,7 @@
 #include "PCResult.h"
 #include "PdfState.h"
 #include "MidiState.h"
+#include "AnalysisState.h"
 
 /**
  * @brief A class representing the primary interfaces for user interaction with sets of pitch classes.
@@ -212,6 +213,73 @@ public:
     const MidiState &getMidi() const;
     void setMidi(const MidiState &midi);
 
+    /**
+     * @brief Returns the state of the analysis section: text blocks and the blocks placed on the canvas.
+     * @return Analysis state.
+     */
+    const AnalysisState &getAnalysis() const;
+
+    /**
+     * @brief Finds a recorded result by its identifier.
+     * @param id Identifier of the result.
+     * @return Pointer to the result, or nullptr if there is none.
+     */
+    const PCResult *findResult(int id) const;
+
+    /**
+     * @brief Finds a text block by its identifier.
+     * @param id Identifier of the text block.
+     * @return Pointer to the text block, or nullptr if there is none.
+     */
+    const AnalysisTextBlock *findTextBlock(int id) const;
+
+    /**
+     * @brief Appends a new text block with a fresh identifier.
+     * @param text Markdown text of the block.
+     * @return Identifier of the created block.
+     */
+    int addTextBlock(const PCString &text);
+
+    /**
+     * @brief Inserts an already existing text block at the given position of the text blocks list.
+     * @param index Position (clamped to the valid range).
+     * @param block Block to insert.
+     */
+    void insertTextBlock(int index, const AnalysisTextBlock &block);
+
+    /**
+     * @brief Removes the text block and every placement of it on the canvas.
+     * @param id Identifier of the text block.
+     */
+    void removeTextBlock(int id);
+
+    /**
+     * @brief Replaces the text of a text block.
+     * @param id Identifier of the text block.
+     * @param text New text.
+     */
+    void setTextBlockText(int id, const PCString &text);
+
+    /**
+     * @brief Inserts a placement of a block into the canvas.
+     * @param index Position on the canvas (clamped to the valid range).
+     * @param item Placement to insert.
+     */
+    void insertAnalysisItem(int index, const AnalysisItem &item);
+
+    /**
+     * @brief Removes the placement with the given position from the canvas.
+     * @param index Position on the canvas.
+     */
+    void removeAnalysisItem(int index);
+
+    /**
+     * @brief Moves a placement from one position of the canvas to another.
+     * @param from Current position.
+     * @param to New position.
+     */
+    void moveAnalysisItem(int from, int to);
+
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;
     const PCMatrix &getMatrix() const;
@@ -267,4 +335,6 @@ private:
     PdfState m_pdf;
     PdfStyle m_pdfStyle;
     MidiState m_midi;
+    AnalysisState m_analysis;
+    int m_nextResultId {1};                                  /// Identifier the next recorded result will get.
 };

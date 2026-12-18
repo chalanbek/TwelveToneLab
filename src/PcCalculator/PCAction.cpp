@@ -1,6 +1,8 @@
 #include "PCAction.h"
 #include "PCContext.h"
 
+#include <algorithm>
+
 namespace {
 bool validIndex(const PCContext &context, int index){
     return index >= 0 && index < static_cast<int>(context.getResults().size());
@@ -42,7 +44,14 @@ void InvertAction::apply(PCContext &context){ context.invert(); }
 void ClearSetAction::apply(PCContext &context){ context.processUserSetInput(PCString()); }
 
 bool RecordResultAction::execute(PCContext &context){
-    return context.addResult() != nullptr;
+    if(m_result){
+        context.insertResult(static_cast<int>(context.getResults().size()), *m_result);
+        return true;
+    }
+    const PCResult *created = context.addResult();
+    if(!created) return false;
+    m_result = *created;
+    return true;
 }
 
 void RecordResultAction::cancel(PCContext &context){
@@ -161,4 +170,130 @@ bool SetMidiSelectionAction::execute(PCContext &context){
 
 void SetMidiSelectionAction::cancel(PCContext &context){
     context.setMidi(m_previous);
+}
+
+AddTextBlockAction::AddTextBlockAction(const PCString &text) : m_text(text){}
+
+bool AddTextBlockAction::execute(PCContext &context){
+    if(m_block){
+        context.insertTextBlock(static_cast<int>(context.getAnalysis().texts.size()), *m_block);
+        return true;
+    }
+    const int id = context.addTextBlock(m_text);
+    m_block = AnalysisTextBlock{id, m_text};
+    return true;
+}
+
+void AddTextBlockAction::cancel(PCContext &context){
+    if(m_block) context.removeTextBlock(m_block->id);
+}
+
+AddTextToCanvasAction::AddTextToCanvasAction(const PCString &text, int index) : m_text(text), m_index(index){}
+
+bool AddTextToCanvasAction::execute(PCContext &context){
+    AnalysisItem item;
+    item.type = AnalysisItem::Type::Text;
+    if(m_block){
+        context.insertTextBlock(static_cast<int>(context.getAnalysis().texts.size()), *m_block);
+        item.refId = m_block->id;
+    }
+    else{
+        const int id = context.addTextBlock(m_text);
+        m_block = AnalysisTextBlock{id, m_text};
+        item.refId = id;
+        m_position = std::clamp(m_index, 0, static_cast<int>(context.getAnalysis().canvas.size()));
+    }
+    context.insertAnalysisItem(m_position, item);
+    return true;
+}
+
+void AddTextToCanvasAction::cancel(PCContext &context){
+    if(m_block) context.removeTextBlock(m_block->id);
+}
+
+DeleteTextBlockAction::DeleteTextBlockAction(int id) : m_id(id){}
+
+bool DeleteTextBlockAction::execute(PCContext &context){
+    const AnalysisState &state = context.getAnalysis();
+    m_index = -1;
+    for(size_t i = 0; i < state.texts.size(); ++i)
+        if(state.texts[i].id == m_id){
+            m_index = static_cast<int>(i);
+            m_block = state.texts[i];
+            break;
+        }
+    if(m_index < 0) return false;
+
+    m_removedItems.clear();
+    for(size_t i = 0; i < state.canvas.size(); ++i)
+        if(state.canvas[i].type == AnalysisItem::Type::Text && state.canvas[i].refId == m_id)
+            m_removedItems.emplace_back(static_cast<int>(i), state.canvas[i]);
+
+    context.removeTextBlock(m_id);
+    return true;
+}
+
+void DeleteTextBlockAction::cancel(PCContext &context){
+    if(m_index < 0) return;
+    context.insertTextBlock(m_index, m_block);
+    for(const auto &removed : m_removedItems)
+        context.insertAnalysisItem(removed.first, removed.second);
+}
+
+EditTextBlockAction::EditTextBlockAction(int id, const PCString &text) : m_id(id), m_text(text){}
+
+bool EditTextBlockAction::execute(PCContext &context){
+    const AnalysisTextBlock *block = context.findTextBlock(m_id);
+    if(!block || block->text == m_text) return false;
+    m_previous = block->text;
+    context.setTextBlockText(m_id, m_text);
+    return true;
+}
+
+void EditTextBlockAction::cancel(PCContext &context){
+    context.setTextBlockText(m_id, m_previous);
+}
+
+PlaceAnalysisItemAction::PlaceAnalysisItemAction(const AnalysisItem &item, int index)
+    : m_item(item), m_index(index){}
+
+bool PlaceAnalysisItemAction::execute(PCContext &context){
+    const bool exists = m_item.type == AnalysisItem::Type::Result
+        ? context.findResult(m_item.refId) != nullptr
+        : context.findTextBlock(m_item.refId) != nullptr;
+    if(!exists) return false;
+    m_position = std::clamp(m_index, 0, static_cast<int>(context.getAnalysis().canvas.size()));
+    context.insertAnalysisItem(m_position, m_item);
+    return true;
+}
+
+void PlaceAnalysisItemAction::cancel(PCContext &context){
+    context.removeAnalysisItem(m_position);
+}
+
+RemoveAnalysisItemAction::RemoveAnalysisItemAction(int index) : m_index(index){}
+
+bool RemoveAnalysisItemAction::execute(PCContext &context){
+    const auto &canvas = context.getAnalysis().canvas;
+    if(m_index < 0 || m_index >= static_cast<int>(canvas.size())) return false;
+    m_item = canvas[static_cast<size_t>(m_index)];
+    context.removeAnalysisItem(m_index);
+    return true;
+}
+
+void RemoveAnalysisItemAction::cancel(PCContext &context){
+    context.insertAnalysisItem(m_index, m_item);
+}
+
+MoveAnalysisItemAction::MoveAnalysisItemAction(int from, int to) : m_from(from), m_to(to){}
+
+bool MoveAnalysisItemAction::execute(PCContext &context){
+    const int size = static_cast<int>(context.getAnalysis().canvas.size());
+    if(m_from == m_to || m_from < 0 || m_from >= size || m_to < 0 || m_to >= size) return false;
+    context.moveAnalysisItem(m_from, m_to);
+    return true;
+}
+
+void MoveAnalysisItemAction::cancel(PCContext &context){
+    context.moveAnalysisItem(m_to, m_from);
 }

@@ -7,6 +7,7 @@
 #include "PdfViewer/ui/PdfPageView.h"
 #include "PdfViewer/ui/PdfPanel.h"
 #include "MidiViewer/ui/MidiPanel.h"
+#include "AnalysisViewer/ui/AnalysisPanel.h"
 
 #include <QApplication>
 #include <QKeyEvent>
@@ -51,6 +52,7 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
     ui->leftLayout->addWidget(m_leftBlock);
     connectPdfPanel();
     connectMidiPanel();
+    connectAnalysisPanel();
 
     m_calcWidget = new PCCalcWidget(&m_context, ui->rightPanel);
     ui->rightLayout->addWidget(m_calcWidget, 1);
@@ -185,6 +187,36 @@ void DocumentWorkspace::syncMidi(){
     m_leftBlock->midiPanel()->setState(m_context.getMidi());
 }
 
+void DocumentWorkspace::connectAnalysisPanel(){
+    AnalysisPanel *panel = m_leftBlock->analysisPanel();
+    connect(panel, &AnalysisPanel::addTextRequested, this, [this]{
+        perform(std::make_unique<AddTextBlockAction>());
+    });
+    connect(panel, &AnalysisPanel::addTextOnCanvasRequested, this, [this](int index){
+        perform(std::make_unique<AddTextToCanvasAction>(PCString(), index));
+    });
+    connect(panel, &AnalysisPanel::deleteTextRequested, this, [this](int id){
+        perform(std::make_unique<DeleteTextBlockAction>(id));
+    });
+    connect(panel, &AnalysisPanel::editTextRequested, this, [this](int id, const PCString &text){
+        perform(std::make_unique<EditTextBlockAction>(id, text));
+    });
+    connect(panel, &AnalysisPanel::placeRequested, this, [this](const AnalysisItem &item, int index){
+        perform(std::make_unique<PlaceAnalysisItemAction>(item, index));
+    });
+    connect(panel, &AnalysisPanel::removeItemRequested, this, [this](int index){
+        perform(std::make_unique<RemoveAnalysisItemAction>(index));
+    });
+    connect(panel, &AnalysisPanel::moveItemRequested, this, [this](int from, int to){
+        perform(std::make_unique<MoveAnalysisItemAction>(from, to));
+    });
+    syncAnalysis();
+}
+
+void DocumentWorkspace::syncAnalysis(){
+    m_leftBlock->analysisPanel()->setData(m_context.getAnalysis(), m_context.getResults());
+}
+
 void DocumentWorkspace::createResultsPanel(){
     m_resultsPanel = new ResultsPanel(ui->rightPanel);
     for(const PCResult &result : m_context.getResults())
@@ -209,6 +241,7 @@ void DocumentWorkspace::perform(std::unique_ptr<PCAction> action){
         m_resultsPanel->addResult(m_context.getResults().back());
     syncPdf();
     syncMidi();
+    syncAnalysis();
     updateModified();
 }
 
@@ -250,6 +283,7 @@ void DocumentWorkspace::rebuildViews(){
     m_calcWidget->refresh();
     syncPdf();
     syncMidi();
+    syncAnalysis();
 }
 
 DocumentWorkspace::~DocumentWorkspace(){

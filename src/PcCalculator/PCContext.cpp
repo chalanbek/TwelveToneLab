@@ -1,5 +1,7 @@
 #include "PCContext.h"
 
+#include <algorithm>
+
 namespace {
 constexpr const char *kSubsetSizeError = "Подмножество должно быть меньше текущего множества";
 constexpr const char *kSupsetSizeError = "Надмножество должно быть больше текущего множества";
@@ -156,12 +158,14 @@ void PCContext::recalculateContext(){
 const PCResult *PCContext::addResult(){
     if(!PCCalc::checkSetSize(static_cast<int>(m_set.size()))) return nullptr;
     m_results.emplace_back(m_set);
+    m_results.back().setId(m_nextResultId++);
     return &m_results.back();
 }
 
 void PCContext::insertResult(int index, const PCResult &result){
     if(index < 0 || index > static_cast<int>(m_results.size())) return;
     m_results.insert(m_results.begin() + index, result);
+    if(result.getId() >= m_nextResultId) m_nextResultId = result.getId() + 1;
 }
 
 void PCContext::removeResult(int index){
@@ -202,3 +206,68 @@ const PdfStyle &PCContext::getPdfStyle() const{ return m_pdfStyle; }
 void PCContext::setPdfStyle(const PdfStyle &style){ m_pdfStyle = style; }
 const MidiState &PCContext::getMidi() const{ return m_midi; }
 void PCContext::setMidi(const MidiState &midi){ m_midi = midi; }
+
+const AnalysisState &PCContext::getAnalysis() const{ return m_analysis; }
+
+const PCResult *PCContext::findResult(int id) const{
+    for(const PCResult &result : m_results)
+        if(result.getId() == id) return &result;
+    return nullptr;
+}
+
+const AnalysisTextBlock *PCContext::findTextBlock(int id) const{
+    for(const AnalysisTextBlock &block : m_analysis.texts)
+        if(block.id == id) return &block;
+    return nullptr;
+}
+
+int PCContext::addTextBlock(const PCString &text){
+    const int id = m_analysis.nextTextId++;
+    m_analysis.texts.push_back(AnalysisTextBlock{id, text});
+    return id;
+}
+
+void PCContext::insertTextBlock(int index, const AnalysisTextBlock &block){
+    index = std::clamp(index, 0, static_cast<int>(m_analysis.texts.size()));
+    m_analysis.texts.insert(m_analysis.texts.begin() + index, block);
+    if(block.id >= m_analysis.nextTextId) m_analysis.nextTextId = block.id + 1;
+}
+
+void PCContext::removeTextBlock(int id){
+    auto &texts = m_analysis.texts;
+    texts.erase(std::remove_if(texts.begin(), texts.end(),
+                               [id](const AnalysisTextBlock &block){ return block.id == id; }),
+                texts.end());
+    auto &canvas = m_analysis.canvas;
+    canvas.erase(std::remove_if(canvas.begin(), canvas.end(),
+                                [id](const AnalysisItem &item){
+                                    return item.type == AnalysisItem::Type::Text && item.refId == id;
+                                }),
+                 canvas.end());
+}
+
+void PCContext::setTextBlockText(int id, const PCString &text){
+    for(AnalysisTextBlock &block : m_analysis.texts)
+        if(block.id == id){
+            block.text = text;
+            return;
+        }
+}
+
+void PCContext::insertAnalysisItem(int index, const AnalysisItem &item){
+    index = std::clamp(index, 0, static_cast<int>(m_analysis.canvas.size()));
+    m_analysis.canvas.insert(m_analysis.canvas.begin() + index, item);
+}
+
+void PCContext::removeAnalysisItem(int index){
+    if(index < 0 || index >= static_cast<int>(m_analysis.canvas.size())) return;
+    m_analysis.canvas.erase(m_analysis.canvas.begin() + index);
+}
+
+void PCContext::moveAnalysisItem(int from, int to){
+    const int size = static_cast<int>(m_analysis.canvas.size());
+    if(from < 0 || from >= size || to < 0 || to >= size || from == to) return;
+    const AnalysisItem moved = m_analysis.canvas[static_cast<size_t>(from)];
+    m_analysis.canvas.erase(m_analysis.canvas.begin() + from);
+    m_analysis.canvas.insert(m_analysis.canvas.begin() + to, moved);
+}

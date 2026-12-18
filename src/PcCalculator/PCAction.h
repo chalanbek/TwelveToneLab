@@ -4,6 +4,9 @@
 #include "PCResult.h"
 #include "PdfState.h"
 #include "MidiState.h"
+#include "AnalysisState.h"
+#include <utility>
+#include <vector>
 
 class PCContext;
 
@@ -100,6 +103,9 @@ class RecordResultAction final : public PCAction{
 public:
     bool execute(PCContext &context) override;
     void cancel(PCContext &context) override;
+
+private:
+    std::optional<PCResult> m_result;
 };
 
 class DeleteResultAction final : public PCAction{
@@ -198,4 +204,94 @@ public:
 private:
     PCString m_path;
     MidiState m_previous;
+};
+
+class AddTextBlockAction final : public PCAction{
+public:
+    explicit AddTextBlockAction(const PCString &text = PCString());
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    PCString m_text;
+    std::optional<AnalysisTextBlock> m_block;
+};
+
+class AddTextToCanvasAction final : public PCAction{
+public:
+    AddTextToCanvasAction(const PCString &text, int index);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    PCString m_text;
+    int m_index;
+    int m_position = 0;
+    std::optional<AnalysisTextBlock> m_block;
+};
+
+class DeleteTextBlockAction final : public PCAction{
+public:
+    explicit DeleteTextBlockAction(int id);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    int m_id;
+    int m_index = -1;
+    AnalysisTextBlock m_block;
+    std::vector<std::pair<int, AnalysisItem>> m_removedItems;
+};
+
+class EditTextBlockAction final : public PCAction{
+public:
+    EditTextBlockAction(int id, const PCString &text);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    int m_id;
+    PCString m_text;
+    PCString m_previous;
+};
+
+class PlaceAnalysisItemAction final : public PCAction{
+public:
+    PlaceAnalysisItemAction(const AnalysisItem &item, int index);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    AnalysisItem m_item;
+    int m_index;
+    int m_position = 0;
+};
+
+class RemoveAnalysisItemAction final : public PCAction{
+public:
+    explicit RemoveAnalysisItemAction(int index);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    int m_index;
+    AnalysisItem m_item;
+};
+
+class MoveAnalysisItemAction final : public PCAction{
+public:
+    MoveAnalysisItemAction(int from, int to);
+
+    bool execute(PCContext &context) override;
+    void cancel(PCContext &context) override;
+
+private:
+    int m_from;
+    int m_to;
 };

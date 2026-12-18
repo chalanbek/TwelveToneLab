@@ -51,6 +51,8 @@ private:
     void connectPdfPanel();
     void syncPdf();
     void connectMidiPanel();
+    void connectAnalysisPanel();
+    void syncAnalysis();
     void syncMidi();
 
     Ui_DocumentWorkspace *ui;

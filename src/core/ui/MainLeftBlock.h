@@ -4,6 +4,7 @@
 class Ui_MainLeftBlock;
 class PdfPanel;
 class MidiPanel;
+class AnalysisPanel;
 
 class MainLeftBlock : public QWidget {
     Q_OBJECT
@@ -17,6 +18,9 @@ public:
     MidiPanel *midiPanel() const;
     bool isMidiPageShown() const;
     void showMidiPage();
+    AnalysisPanel *analysisPanel() const;
+    bool isAnalysisPageShown() const;
+    void showAnalysisPage();
 
 private:
     void connectSignals();
@@ -24,4 +28,5 @@ private:
     Ui_MainLeftBlock *ui;
     PdfPanel *m_pdfPanel = nullptr;
     MidiPanel *m_midiPanel = nullptr;
+    AnalysisPanel *m_analysisPanel = nullptr;
 };

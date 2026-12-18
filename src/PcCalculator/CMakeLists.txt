@@ -11,6 +11,7 @@ add_library(pc_calculator STATIC
     PCDefines.h
     PdfState.h
     MidiState.h
+    AnalysisState.h
 )
 
 add_library(my_project::pc_calculator ALIAS pc_calculator)

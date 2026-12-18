@@ -2,6 +2,7 @@
 #include "ui_MainLeftBlock.h"
 #include "PdfViewer/ui/PdfPanel.h"
 #include "MidiViewer/ui/MidiPanel.h"
+#include "AnalysisViewer/ui/AnalysisPanel.h"
 
 #include <QButtonGroup>
 #include <QStackedWidget>
@@ -16,6 +17,9 @@ MainLeftBlock::MainLeftBlock(QWidget *parent)
 
     m_midiPanel = new MidiPanel(ui->page2);
     ui->page2Layout->addWidget(m_midiPanel);
+
+    m_analysisPanel = new AnalysisPanel(ui->page3);
+    ui->page3Layout->addWidget(m_analysisPanel);
 
     ui->leftPanelTabsButtonGroup->setId(ui->btnPage1, 0);
     ui->leftPanelTabsButtonGroup->setId(ui->btnPage2, 1);
@@ -52,6 +56,19 @@ bool MainLeftBlock::isMidiPageShown() const{
 void MainLeftBlock::showMidiPage(){
     ui->btnPage2->setChecked(true);
     ui->stackedWidget->setCurrentWidget(ui->page2);
+}
+
+AnalysisPanel *MainLeftBlock::analysisPanel() const{
+    return m_analysisPanel;
+}
+
+bool MainLeftBlock::isAnalysisPageShown() const{
+    return ui->stackedWidget->currentWidget() == ui->page3;
+}
+
+void MainLeftBlock::showAnalysisPage(){
+    ui->btnPage3->setChecked(true);
+    ui->stackedWidget->setCurrentWidget(ui->page3);
 }
 
 void MainLeftBlock::connectSignals(){

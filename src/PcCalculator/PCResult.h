@@ -58,12 +58,25 @@ public:
      */
     const PCString &getDesription() const;
 
+    /**
+     * @brief Get the identifier of the result. It stays the same for the whole life of the result, including undo and redo.
+     * @return int
+     */
+    int getId() const;
+
+    /**
+     * @brief Set the identifier of the result.
+     * @param id New identifier.
+     */
+    void setId(int id);
+
 private:
     /**
      * @brief Fills the string representations of the Forte number, the normal form, the prime form and the interval-class vector.
      */
     void formStrings();
 
+    int m_id{0};                    ///< Identifier of the result.
     PCSet m_set;                    ///< Set of the result.
     ICVector m_vector;              ///< Interval-class vector of the set.
     PCString m_forteNumberString;   ///< String representation of the Forte number.

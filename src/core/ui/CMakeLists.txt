@@ -38,6 +38,7 @@ target_link_libraries(core_ui
         my_project::pc_calculator
         my_project::pdf_viewer_ui
         my_project::midi_viewer_ui
+        my_project::analysis_viewer_ui
 )
 
 set_project_warnings(core_ui)
