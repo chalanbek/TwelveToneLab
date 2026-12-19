@@ -1,5 +1,6 @@
 add_library(analysis_viewer_ui STATIC
     AnalysisPanel.cpp AnalysisPanel.h
+    AnalysisExporter.cpp AnalysisExporter.h
 )
 add_library(my_project::analysis_viewer_ui ALIAS analysis_viewer_ui)
 

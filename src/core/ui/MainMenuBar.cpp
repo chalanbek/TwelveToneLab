@@ -165,6 +165,9 @@ void MainMenuBar::buildFileMenu()
     m_exportPdfAction = makeAction(exportMenu, tr("PDF с пометками…"), QKeySequence(),
                                    &MainMenuBar::exportPdfRequested);
     m_exportPdfAction->setEnabled(false);
+    m_exportAnalysisAction = makeAction(exportMenu, tr("Анализ (PDF)…"), QKeySequence(),
+                                        &MainMenuBar::exportAnalysisRequested);
+    m_exportAnalysisAction->setEnabled(false);
     menu->addSeparator();
 
     makeAction(menu, tr("Закрыть вкладку"), QKeySequence::Close, &MainMenuBar::closeTabRequested);
@@ -334,6 +337,11 @@ void MainMenuBar::setImportEnabled(bool enabled)
 void MainMenuBar::setExportPdfEnabled(bool enabled)
 {
     m_exportPdfAction->setEnabled(enabled);
+}
+
+void MainMenuBar::setExportAnalysisEnabled(bool enabled)
+{
+    m_exportAnalysisAction->setEnabled(enabled);
 }
 
 void MainMenuBar::setSaveEnabled(bool enabled)

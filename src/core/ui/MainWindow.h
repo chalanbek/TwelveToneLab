@@ -55,6 +55,7 @@ private:
     void importPdf();
     void importMidi();
     void exportPdf();
+    void exportAnalysis();
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);

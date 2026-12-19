@@ -14,6 +14,7 @@
 #include "PcCalculator/ForteTable.h"
 #include "PcCalculator/PCSetClass.h"
 #include "PdfViewer/ui/PdfExporter.h"
+#include "AnalysisViewer/ui/AnalysisExporter.h"
 
 #include <QDir>
 #include <QFile>
@@ -22,6 +23,8 @@
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QCursor>
 #include <QSettings>
 #include <QStandardPaths>
 #include <algorithm>
@@ -186,23 +189,21 @@ QString chooseProjectPath(const QString &title, const QString &acceptText, const
     return path;
 }
 
-QString chooseExportPdfPath(const QString &sourcePath)
+QString chooseExportPdfPath(const QString &title, const QString &suggestedName)
 {
     const QString directoryKey = QStringLiteral("paths/lastExportDirectory");
     QSettings settings;
     const QString startDirectory = settings.value(
         directoryKey, QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString();
-    const QString baseName = QFileInfo(sourcePath).completeBaseName();
 
-    QFileDialog dialog(nullptr, MainWindow::tr("Экспорт PDF"), startDirectory);
+    QFileDialog dialog(nullptr, title, startDirectory);
     dialog.setWindowModality(Qt::ApplicationModal);
     dialog.setAcceptMode(QFileDialog::AcceptSave);
     dialog.setFileMode(QFileDialog::AnyFile);
     dialog.setNameFilter(MainWindow::tr("Документы PDF (*.pdf)"));
     dialog.setDefaultSuffix(QStringLiteral("pdf"));
     dialog.setLabelText(QFileDialog::Accept, MainWindow::tr("Экспортировать"));
-    dialog.selectFile(baseName.isEmpty() ? MainWindow::tr("Без названия.pdf")
-                                         : MainWindow::tr("%1 (с пометками).pdf").arg(baseName));
+    dialog.selectFile(suggestedName);
     if(dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty()) return QString();
 
     QString path = QFileInfo(dialog.selectedFiles().first()).absoluteFilePath();
@@ -285,9 +286,13 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::importPdfRequested, this, &MainWindow::importPdf);
     connect(m_menuBar, &MainMenuBar::importMidiRequested, this, &MainWindow::importMidi);
     connect(m_menuBar, &MainMenuBar::exportPdfRequested, this, &MainWindow::exportPdf);
+    connect(m_menuBar, &MainMenuBar::exportAnalysisRequested, this, &MainWindow::exportAnalysis);
     connect(m_menuBar, &MainMenuBar::fileMenuAboutToShow, this, [this]{
         DocumentWorkspace *workspace = currentWorkspace();
         m_menuBar->setExportPdfEnabled(workspace && workspace->context()->getPdf().data != nullptr);
+        m_menuBar->setExportAnalysisEnabled(
+            workspace && AnalysisExporter::hasContent(workspace->context()->getAnalysis(),
+                                                      workspace->context()->getResults()));
     });
     connect(m_menuBar, &MainMenuBar::closeTabRequested,  this, [this]{
         closeFileTab(ui->fileTabs->currentIndex());
@@ -646,7 +651,10 @@ void MainWindow::exportPdf(){
         return;
     }
 
-    const QString path = chooseExportPdfPath(QString::fromStdString(pdf.path));
+    const QString baseName = QFileInfo(QString::fromStdString(pdf.path)).completeBaseName();
+    const QString path = chooseExportPdfPath(
+        tr("Экспорт PDF"),
+        baseName.isEmpty() ? tr("Без названия.pdf") : tr("%1 (с пометками).pdf").arg(baseName));
     if(path.isEmpty()) return;
 
     QProgressDialog dialog(tr("Экспорт PDF…"), tr("Отмена"), 0, 1, this);
@@ -677,6 +685,36 @@ void MainWindow::exportPdf(){
         QMessageBox::warning(this, tr("Экспорт PDF"), tr("Не удалось сохранить «%1».\n%2").arg(name, error));
         break;
     }
+}
+
+void MainWindow::exportAnalysis(){
+    DocumentWorkspace *workspace = currentWorkspace();
+    if(!workspace || m_confirmOverlay->isVisible()) return;
+
+    const PCContext *context = workspace->context();
+    if(!AnalysisExporter::hasContent(context->getAnalysis(), context->getResults())){
+        QMessageBox::information(this, tr("Экспорт анализа"),
+                                 tr("На полотне анализа нет блоков. Добавьте результаты или текст."));
+        return;
+    }
+
+    const QString title = QFileInfo(QString::fromStdString(context->getName())).completeBaseName();
+    const QString path = chooseExportPdfPath(
+        tr("Экспорт анализа"),
+        title.isEmpty() ? tr("Анализ.pdf") : tr("%1 (анализ).pdf").arg(title));
+    if(path.isEmpty()) return;
+
+    QString error;
+    QGuiApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+    const AnalysisExporter::Status status = AnalysisExporter::exportPdf(
+        context->getAnalysis(), context->getResults(), title, path, &error);
+    QGuiApplication::restoreOverrideCursor();
+
+    const QString name = QFileInfo(path).fileName();
+    if(status == AnalysisExporter::Status::Ok)
+        statusBar()->showMessage(tr("Анализ сохранён: %1").arg(name), 5000);
+    else
+        QMessageBox::warning(this, tr("Экспорт анализа"), tr("Не удалось сохранить «%1».\n%2").arg(name, error));
 }
 
 void MainWindow::setLeftPanelVisible(bool visible){
