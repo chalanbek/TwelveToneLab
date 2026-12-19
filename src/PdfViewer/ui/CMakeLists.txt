@@ -3,6 +3,7 @@ add_library(pdf_viewer_ui STATIC
     PdfPanel.cpp    PdfPanel.h
     PdfToolBar.cpp  PdfToolBar.h
     PdfAnnotation.cpp PdfAnnotation.h
+    PdfExporter.cpp PdfExporter.h
 )
 add_library(my_project::pdf_viewer_ui ALIAS pdf_viewer_ui)
 

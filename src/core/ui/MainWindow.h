@@ -54,6 +54,7 @@ private:
     void saveCurrentFileAs();
     void importPdf();
     void importMidi();
+    void exportPdf();
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);

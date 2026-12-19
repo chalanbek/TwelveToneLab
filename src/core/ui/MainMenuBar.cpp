@@ -142,6 +142,7 @@ QAction *MainMenuBar::makeAction(QMenu *menu,
 void MainMenuBar::buildFileMenu()
 {
     QMenu *menu = addMenu(tr("Файл"));
+    connect(menu, &QMenu::aboutToShow, this, &MainMenuBar::fileMenuAboutToShow);
 
     makeAction(menu, tr("Новый"), QKeySequence::New, &MainMenuBar::newRequested);
     makeAction(menu, tr("Открыть…"), QKeySequence::Open, &MainMenuBar::openRequested);
@@ -161,9 +162,9 @@ void MainMenuBar::buildFileMenu()
                                     &MainMenuBar::importMidiRequested);
 
     QMenu *exportMenu = menu->addMenu(tr("Экспорт"));
-    addItem(exportMenu, tr("Результаты (CSV)"));
-    addItem(exportMenu, tr("Результаты (PDF)"));
-    addItem(exportMenu, tr("Изображение матрицы (PNG)"));
+    m_exportPdfAction = makeAction(exportMenu, tr("PDF с пометками…"), QKeySequence(),
+                                   &MainMenuBar::exportPdfRequested);
+    m_exportPdfAction->setEnabled(false);
     menu->addSeparator();
 
     makeAction(menu, tr("Закрыть вкладку"), QKeySequence::Close, &MainMenuBar::closeTabRequested);
@@ -328,6 +329,11 @@ void MainMenuBar::setImportEnabled(bool enabled)
 {
     m_importPdfAction->setEnabled(enabled);
     m_importMidiAction->setEnabled(enabled);
+}
+
+void MainMenuBar::setExportPdfEnabled(bool enabled)
+{
+    m_exportPdfAction->setEnabled(enabled);
 }
 
 void MainMenuBar::setSaveEnabled(bool enabled)

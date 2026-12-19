@@ -18,6 +18,7 @@ public:
 public slots:
     void setSaveEnabled(bool enabled);
     void setImportEnabled(bool enabled);
+    void setExportPdfEnabled(bool enabled);
 
 signals:
     void newRequested();
@@ -25,7 +26,8 @@ signals:
     void recentRequested(const QString &path);
     void saveRequested();
     void saveAsRequested();
-    void exportRequested();
+    void exportPdfRequested();
+    void fileMenuAboutToShow();
     void importPdfRequested();
     void importMidiRequested();
     void closeTabRequested();
@@ -74,6 +76,7 @@ private:
     QAction *m_saveAction = nullptr;
     QAction *m_importPdfAction = nullptr;
     QAction *m_importMidiAction = nullptr;
+    QAction *m_exportPdfAction = nullptr;
     QAction *m_leftPanelAction = nullptr;
     QList<QAction *> m_matrixActions;
 };

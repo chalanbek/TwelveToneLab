@@ -13,12 +13,15 @@
 #include "core/RecentFiles.h"
 #include "PcCalculator/ForteTable.h"
 #include "PcCalculator/PCSetClass.h"
+#include "PdfViewer/ui/PdfExporter.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMessageBox>
+#include <QProgressDialog>
+#include <QCoreApplication>
 #include <QSettings>
 #include <QStandardPaths>
 #include <algorithm>
@@ -182,6 +185,41 @@ QString chooseProjectPath(const QString &title, const QString &acceptText, const
     settings.setValue(lastDirectoryKey, QFileInfo(path).absolutePath());
     return path;
 }
+
+QString chooseExportPdfPath(const QString &sourcePath)
+{
+    const QString directoryKey = QStringLiteral("paths/lastExportDirectory");
+    QSettings settings;
+    const QString startDirectory = settings.value(
+        directoryKey, QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString();
+    const QString baseName = QFileInfo(sourcePath).completeBaseName();
+
+    QFileDialog dialog(nullptr, MainWindow::tr("Экспорт PDF"), startDirectory);
+    dialog.setWindowModality(Qt::ApplicationModal);
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setFileMode(QFileDialog::AnyFile);
+    dialog.setNameFilter(MainWindow::tr("Документы PDF (*.pdf)"));
+    dialog.setDefaultSuffix(QStringLiteral("pdf"));
+    dialog.setLabelText(QFileDialog::Accept, MainWindow::tr("Экспортировать"));
+    dialog.selectFile(baseName.isEmpty() ? MainWindow::tr("Без названия.pdf")
+                                         : MainWindow::tr("%1 (с пометками).pdf").arg(baseName));
+    if(dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty()) return QString();
+
+    QString path = QFileInfo(dialog.selectedFiles().first()).absoluteFilePath();
+    if(QFileInfo(path).suffix().compare(QStringLiteral("pdf"), Qt::CaseInsensitive) != 0){
+        path += QStringLiteral(".pdf");
+        if(QFileInfo::exists(path)){
+            const auto answer = QMessageBox::question(
+                nullptr, MainWindow::tr("Файл уже существует"),
+                MainWindow::tr("Файл «%1» уже существует. Заменить его?").arg(QFileInfo(path).fileName()),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            if(answer != QMessageBox::Yes) return QString();
+        }
+    }
+
+    settings.setValue(directoryKey, QFileInfo(path).absolutePath());
+    return path;
+}
 }
 
 MainWindow::MainWindow(QWidget *parent)
@@ -246,6 +284,11 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::saveAsRequested,    this, &MainWindow::saveCurrentFileAs);
     connect(m_menuBar, &MainMenuBar::importPdfRequested, this, &MainWindow::importPdf);
     connect(m_menuBar, &MainMenuBar::importMidiRequested, this, &MainWindow::importMidi);
+    connect(m_menuBar, &MainMenuBar::exportPdfRequested, this, &MainWindow::exportPdf);
+    connect(m_menuBar, &MainMenuBar::fileMenuAboutToShow, this, [this]{
+        DocumentWorkspace *workspace = currentWorkspace();
+        m_menuBar->setExportPdfEnabled(workspace && workspace->context()->getPdf().data != nullptr);
+    });
     connect(m_menuBar, &MainMenuBar::closeTabRequested,  this, [this]{
         closeFileTab(ui->fileTabs->currentIndex());
     });
@@ -591,6 +634,49 @@ void MainWindow::importMidi(){
         return;
     }
     m_menuBar->showLeftPanel();
+}
+
+void MainWindow::exportPdf(){
+    DocumentWorkspace *workspace = currentWorkspace();
+    if(!workspace || m_confirmOverlay->isVisible()) return;
+
+    const PdfState pdf = workspace->context()->getPdf();
+    if(!pdf.data){
+        QMessageBox::information(this, tr("Экспорт PDF"), tr("Сначала импортируйте PDF."));
+        return;
+    }
+
+    const QString path = chooseExportPdfPath(QString::fromStdString(pdf.path));
+    if(path.isEmpty()) return;
+
+    QProgressDialog dialog(tr("Экспорт PDF…"), tr("Отмена"), 0, 1, this);
+    dialog.setWindowTitle(tr("Экспорт PDF"));
+    dialog.setWindowModality(Qt::WindowModal);
+    dialog.setMinimumDuration(400);
+    dialog.setAutoClose(false);
+    dialog.setAutoReset(false);
+
+    QString error;
+    const PdfExporter::Status status = PdfExporter::exportPdf(pdf, path, &error, [&dialog](int done, int total){
+        dialog.setMaximum(total);
+        dialog.setValue(done);
+        QCoreApplication::processEvents();
+        return !dialog.wasCanceled();
+    });
+    dialog.close();
+
+    const QString name = QFileInfo(path).fileName();
+    switch(status){
+    case PdfExporter::Status::Ok:
+        statusBar()->showMessage(tr("PDF сохранён: %1").arg(name), 5000);
+        break;
+    case PdfExporter::Status::Cancelled:
+        break;
+    case PdfExporter::Status::BadSource:
+    case PdfExporter::Status::WriteFailed:
+        QMessageBox::warning(this, tr("Экспорт PDF"), tr("Не удалось сохранить «%1».\n%2").arg(name, error));
+        break;
+    }
 }
 
 void MainWindow::setLeftPanelVisible(bool visible){
