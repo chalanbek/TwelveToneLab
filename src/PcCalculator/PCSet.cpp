@@ -287,6 +287,14 @@ int PCSet::getForteTableIdx() const{
     return m_forteTableIdx;
 }
 
+int PCSet::getTn() const{
+    return m_T;
+}
+
+bool PCSet::isInverted() const{
+    return m_I;
+}
+
 void PCSet::unverifie(){
     m_T = 0;
     m_I = false;

@@ -78,6 +78,23 @@ const PCString &PCContext::getSupSetsText() const{return m_supsetsText;}
 PCPitches PCContext::getNormalForm() const{return m_set.getNormalForm();}
 ICVector PCContext::getIcVector() const{return m_set.fillICVector();}
 
+PCString PCContext::getZMateNumber() const{
+    const int idx = m_set.getForteTableIdx();
+    if(idx < 0) return PCString();
+    return PCCalc::forteTable[idx].getZMateNumber();
+}
+
+void PCContext::applyZMate(){
+    const PCString mate = getZMateNumber();
+    if(mate.empty()) return;
+    const int shift = m_set.getTn();
+    const bool inverted = m_set.isInverted();
+    processUserNumberInput(mate);
+    if(inverted) m_set.TI();
+    m_set.Tn(shift);
+    syncWithSet();
+}
+
 bool PCContext::contains(int pc) const{return m_set.contains(pc);}
 
 void PCContext::addPc(int pc){

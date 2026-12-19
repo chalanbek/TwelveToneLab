@@ -11,6 +11,7 @@
 class Ui_PCCalcWidget;
 class QCheckBox;
 class QLabel;
+class QPushButton;
 class PCClockWidget;
 
 class PCCalcWidget : public QWidget {
@@ -56,6 +57,7 @@ private:
     void syncControls();
     void updateTextFields();
     void updateRecordButton();
+    void updateZMateButton();
     void updateRelatedSets();
     void populateMatrixTypes();
     void placeMatrix(const PCMatrix &matrix);
@@ -67,4 +69,5 @@ private:
     PCClockWidget *m_clockWidget {nullptr};
     QLabel *m_primeFormLabel {nullptr};
     QLabel *m_icVectorLabel {nullptr};
+    QPushButton *m_zMateButton {nullptr};
 };

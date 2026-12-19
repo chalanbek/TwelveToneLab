@@ -26,6 +26,7 @@ constexpr int kInfoCardVInset      = 8;
 constexpr int kInfoCardSpacing     = 2;
 constexpr int kInfoRowSpacing      = 8;
 constexpr int kInfoRowPosition     = 2;
+constexpr int kButtonsSpacing      = 6;
 
 QString icVectorText(const ICVector &icv){
     QStringList parts;
@@ -80,17 +81,32 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
     m_icVectorLabel = addInfoCard(infoRow, this, tr("Вектор интервалов"));
     ui->rootLayout->insertLayout(kInfoRowPosition, infoRow);
 
+    m_zMateButton = new QPushButton(tr("z-mate"), this);
+    m_zMateButton->setProperty("secondary", true);
+    m_zMateButton->setCursor(Qt::PointingHandCursor);
+    m_zMateButton->setEnabled(false);
+
     auto *invertButton = new QPushButton(tr("инвертировать"), this);
     invertButton->setProperty("secondary", true);
     invertButton->setCursor(Qt::PointingHandCursor);
 
+    QPushButton *applyButton = ui->pcsCheckboxApplyButton;
+    QPushButton *recordButton = ui->pcsCheckboxRecordButton;
     QPushButton *clearButton = ui->pcsCheckboxClearButton;
+    ui->checksButtons->removeWidget(applyButton);
     ui->checksButtons->removeWidget(clearButton);
-    auto *clearInvertRow = new QHBoxLayout;
-    clearInvertRow->setSpacing(6);
-    clearInvertRow->addWidget(clearButton);
-    clearInvertRow->addWidget(invertButton);
-    ui->checksButtons->addLayout(clearInvertRow);
+    ui->checksRow->removeWidget(recordButton);
+
+    auto *buttonsGrid = new QGridLayout;
+    buttonsGrid->setHorizontalSpacing(kButtonsSpacing);
+    buttonsGrid->setVerticalSpacing(kButtonsSpacing);
+    buttonsGrid->addWidget(applyButton, 0, 0, 1, 2);
+    buttonsGrid->addWidget(recordButton, 0, 2);
+    buttonsGrid->addWidget(clearButton, 1, 0);
+    buttonsGrid->addWidget(invertButton, 1, 1);
+    buttonsGrid->addWidget(m_zMateButton, 1, 2);
+    ui->checksButtons->addLayout(buttonsGrid);
+    ui->checksButtons->addStretch(1);
 
     auto *transposeColumn = new QVBoxLayout;
     transposeColumn->setContentsMargins(0, 0, 0, 0);
@@ -215,6 +231,9 @@ void PCCalcWidget::connectSignals(){
         if(m_executor) m_executor(std::make_unique<RecordResultAction>());
     });
     connect(ui->pcsCheckboxClearButton,     &QPushButton::clicked, this, &PCCalcWidget::userPcsCheckboxClear);
+    connect(m_zMateButton,                  &QPushButton::clicked, this, [this]{
+        perform(std::make_unique<ZMateAction>());
+    });
 
     connect(ui->setInputLineEdit,         &QLineEdit::returnPressed, this, &PCCalcWidget::userSetInputApply);
     connect(ui->forteNumberInputLineEdit, &QLineEdit::returnPressed, this, &PCCalcWidget::userForteNumberInputApply);
@@ -265,6 +284,7 @@ void PCCalcWidget::updateTextFields(){
     placeMatrix(m_context->getMatrix());
     updateRelatedSets();
     updateRecordButton();
+    updateZMateButton();
 
     const PCPitches normalForm = m_context->getNormalForm();
     m_clockWidget->setPcs(normalForm);
@@ -287,6 +307,15 @@ void PCCalcWidget::updateRecordButton(){
     button->style()->unpolish(button);
     button->style()->polish(button);
     button->setEnabled(valid);
+}
+
+void PCCalcWidget::updateZMateButton(){
+    const bool hasMate = !m_context->getZMateNumber().empty();
+    m_zMateButton->setProperty("primary", hasMate);
+    m_zMateButton->setProperty("secondary", !hasMate);
+    m_zMateButton->style()->unpolish(m_zMateButton);
+    m_zMateButton->style()->polish(m_zMateButton);
+    m_zMateButton->setEnabled(hasMate);
 }
 
 void PCCalcWidget::updateRelatedSets(){

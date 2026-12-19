@@ -198,6 +198,19 @@ public:
      * @return int 
      */
     int getForteTableIdx() const;
+
+    /**
+     * @brief Returns the transposition value of the set relative to the prime form of its set class
+     * (relative to the inverted prime form if the set is inverted).
+     * @return Transposition value in the range [0; 11].
+     */
+    int getTn() const;
+
+    /**
+     * @brief Checks whether the set is obtained from the inverted prime form of its set class.
+     * @return true if the set is inverted.
+     */
+    bool isInverted() const;
     
     PCSet &operator=(const PCSetClass& other);
     PCSet &operator=(const PCPitches& other);

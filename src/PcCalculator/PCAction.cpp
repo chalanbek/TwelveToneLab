@@ -46,6 +46,8 @@ void TransposeAction::apply(PCContext &context){ context.transpose(m_steps); }
 
 void InvertAction::apply(PCContext &context){ context.invert(); }
 
+void ZMateAction::apply(PCContext &context){ context.applyZMate(); }
+
 void ClearSetAction::apply(PCContext &context){ context.processUserSetInput(PCString()); }
 
 bool RecordResultAction::execute(PCContext &context){

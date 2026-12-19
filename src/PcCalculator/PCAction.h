@@ -94,6 +94,11 @@ private:
     void apply(PCContext &context) override;
 };
 
+class ZMateAction final : public PCSetAction{
+private:
+    void apply(PCContext &context) override;
+};
+
 class ClearSetAction final : public PCSetAction{
 private:
     void apply(PCContext &context) override;

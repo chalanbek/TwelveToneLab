@@ -163,6 +163,18 @@ public:
     ICVector getIcVector() const;
 
     /**
+     * @brief Returns the Forte number of the Z-mate of the set class of the current set.
+     * @return Forte number of the Z-mate, or an empty string if the current set has no Z-mate.
+     */
+    PCString getZMateNumber() const;
+
+    /**
+     * @brief Replaces the current set with the set of the Z-mate set class, keeping the transposition and the inversion the set has relative to its prime form.
+     * Nothing happens if the current set has no Z-mate.
+     */
+    void applyZMate();
+
+    /**
      * @brief Sets the display name of the document.
      * @param name New name.
      */
