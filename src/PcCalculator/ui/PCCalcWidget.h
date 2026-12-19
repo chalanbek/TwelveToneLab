@@ -65,5 +65,6 @@ private:
     PCContext *m_context {nullptr};
     Executor m_executor;
     PCClockWidget *m_clockWidget {nullptr};
+    QLabel *m_primeFormLabel {nullptr};
     QLabel *m_icVectorLabel {nullptr};
 };

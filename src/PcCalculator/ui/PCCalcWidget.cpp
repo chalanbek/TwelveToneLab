@@ -5,6 +5,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QClipboard>
+#include <QFrame>
 #include <QGuiApplication>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -20,11 +21,48 @@
 namespace {
 constexpr int kTransposeButtonSize = 28;
 constexpr int kTransposeSpacing    = 4;
+constexpr int kInfoCardHInset      = 12;
+constexpr int kInfoCardVInset      = 8;
+constexpr int kInfoCardSpacing     = 2;
+constexpr int kInfoRowSpacing      = 8;
+constexpr int kInfoRowPosition     = 2;
 
 QString icVectorText(const ICVector &icv){
     QStringList parts;
     for(int value : icv) parts << QString::number(value);
     return QStringLiteral("<%1>").arg(parts.join(QStringLiteral(", ")));
+}
+
+QString primeFormText(PCPitches pcs){
+    pcs.primalise();
+    return QStringLiteral("(%1)").arg(QString::fromStdString(pcs.toString()));
+}
+
+QLabel *addInfoCard(QHBoxLayout *row, QWidget *parent, const QString &caption){
+    auto *card = new QFrame(parent);
+    card->setObjectName(QStringLiteral("infoCard"));
+    card->setStyleSheet(QStringLiteral(
+        "QFrame#infoCard{"
+        "background-color:#14161b;"
+        "border:1px solid #2a2e38;"
+        "border-radius:8px;}"
+        "QLabel#infoValue{font-size:11pt;}"));
+
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(kInfoCardHInset, kInfoCardVInset, kInfoCardHInset, kInfoCardVInset);
+    layout->setSpacing(kInfoCardSpacing);
+
+    auto *captionLabel = new QLabel(caption, card);
+    captionLabel->setProperty("sectionTitle", true);
+
+    auto *valueLabel = new QLabel(card);
+    valueLabel->setObjectName(QStringLiteral("infoValue"));
+    valueLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+
+    layout->addWidget(captionLabel);
+    layout->addWidget(valueLabel);
+    row->addWidget(card, 1);
+    return valueLabel;
 }
 }
 
@@ -36,9 +74,11 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
     for (int i = 0; i < 12; ++i)
         m_pcsCheckBoxes[i] = findChild<QCheckBox*>(QStringLiteral("pcCheck%1").arg(i));
 
-    m_icVectorLabel = new QLabel(this);
-    m_icVectorLabel->setAlignment(Qt::AlignCenter);
-    ui->checksGrid->addWidget(m_icVectorLabel, 2, 0, 1, 12);
+    auto *infoRow = new QHBoxLayout;
+    infoRow->setSpacing(kInfoRowSpacing);
+    m_primeFormLabel = addInfoCard(infoRow, this, tr("Простая форма"));
+    m_icVectorLabel = addInfoCard(infoRow, this, tr("Вектор интервалов"));
+    ui->rootLayout->insertLayout(kInfoRowPosition, infoRow);
 
     auto *invertButton = new QPushButton(tr("инвертировать"), this);
     invertButton->setProperty("secondary", true);
@@ -80,6 +120,7 @@ PCCalcWidget::PCCalcWidget(PCContext *context, QWidget *parent)
     connect(transposeDownButton, &QPushButton::clicked, this, [this]{ rotateSet(-1); });
 
     updateRecordButton();
+    updateTextFields();
 }
 
 PCCalcWidget::~PCCalcWidget(){
@@ -224,8 +265,18 @@ void PCCalcWidget::updateTextFields(){
     placeMatrix(m_context->getMatrix());
     updateRelatedSets();
     updateRecordButton();
-    m_clockWidget->setPcs(m_context->getNormalForm());
-    m_icVectorLabel->setText(icVectorText(m_context->getIcVector()));
+
+    const PCPitches normalForm = m_context->getNormalForm();
+    m_clockWidget->setPcs(normalForm);
+    if(normalForm.size() == 0){
+        const QString placeholder = QString::fromUtf8("—");
+        m_primeFormLabel->setText(placeholder);
+        m_icVectorLabel->setText(placeholder);
+    }
+    else{
+        m_primeFormLabel->setText(primeFormText(normalForm));
+        m_icVectorLabel->setText(icVectorText(m_context->getIcVector()));
+    }
 }
 
 void PCCalcWidget::updateRecordButton(){
