@@ -10,6 +10,7 @@
 #include <QFontMetrics>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QHideEvent>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLocale>
@@ -20,7 +21,9 @@
 #include <QPushButton>
 #include <QRadialGradient>
 #include <QScrollArea>
+#include <QShowEvent>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 #include <QtMath>
 #include <algorithm>
 #include <functional>
@@ -42,7 +45,21 @@ constexpr int kRowTextLeft = 62;
 constexpr int kRowDateWidth = 108;
 constexpr int kRemoveSize = 22;
 
-void drawMotif(QPainter &p, const QPointF &center, qreal radius, const QColor &color, qreal alpha, bool labels)
+constexpr int kRotationPeriodMs = 120000;
+constexpr qreal kBackdropCenterX = 0.08;
+constexpr qreal kBackdropCenterY = 1.02;
+constexpr qreal kBackdropRadius = 0.62;
+constexpr qreal kBackdropBoundsFactor = 1.15;
+
+QRect backdropBounds(const QSize &size)
+{
+    const qreal radius = size.height() * kBackdropRadius * kBackdropBoundsFactor;
+    const QPointF center(size.width() * kBackdropCenterX, size.height() * kBackdropCenterY);
+    return QRectF(center.x() - radius, center.y() - radius, radius * 2, radius * 2).toAlignedRect();
+}
+
+void drawMotif(QPainter &p, const QPointF &center, qreal radius, const QColor &color, qreal alpha, bool labels,
+               qreal rotation = 0.0)
 {
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
@@ -53,7 +70,7 @@ void drawMotif(QPainter &p, const QPointF &center, qreal radius, const QColor &c
         return c;
     };
     auto position = [&](int k){
-        const qreal angle = qDegreesToRadians(-90.0 + 30.0 * k);
+        const qreal angle = qDegreesToRadians(-90.0 + 30.0 * k + rotation);
         return QPointF(center.x() + radius * qCos(angle), center.y() + radius * qSin(angle));
     };
     const qreal node = radius * 0.09;
@@ -337,6 +354,17 @@ HomePage::HomePage(QWidget *parent)
     outer->addWidget(content, 100);
     outer->addStretch(1);
 
+    m_rotation = new QVariantAnimation(this);
+    m_rotation->setStartValue(0.0);
+    m_rotation->setEndValue(360.0);
+    m_rotation->setDuration(kRotationPeriodMs);
+    m_rotation->setLoopCount(-1);
+    m_rotation->setEasingCurve(QEasingCurve::Linear);
+    connect(m_rotation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value){
+        m_angle = value.toReal();
+        update(backdropBounds(size()));
+    });
+
     refreshRecent();
 }
 
@@ -541,6 +569,19 @@ void HomePage::refreshRecent()
     m_recentLayout->addStretch(1);
 }
 
+void HomePage::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    if(m_rotation->state() == QAbstractAnimation::Paused) m_rotation->resume();
+    else if(m_rotation->state() == QAbstractAnimation::Stopped) m_rotation->start();
+}
+
+void HomePage::hideEvent(QHideEvent *event)
+{
+    QWidget::hideEvent(event);
+    if(m_rotation->state() == QAbstractAnimation::Running) m_rotation->pause();
+}
+
 void HomePage::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
@@ -554,5 +595,6 @@ void HomePage::paintEvent(QPaintEvent *)
     glow.setColorAt(1, QColor(108, 140, 255, 0));
     p.fillRect(rect(), QBrush(glow));
 
-    drawMotif(p, QPointF(w * 0.08, h * 1.02), h * 0.62, kAccent, 0.10, false);
+    drawMotif(p, QPointF(w * kBackdropCenterX, h * kBackdropCenterY), h * kBackdropRadius,
+              kAccent, 0.10, false, m_angle);
 }

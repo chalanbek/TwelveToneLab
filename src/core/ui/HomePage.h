@@ -4,6 +4,7 @@
 class QLabel;
 class QPushButton;
 class QVBoxLayout;
+class QVariantAnimation;
 
 class HomePage : public QWidget {
     Q_OBJECT
@@ -21,6 +22,8 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
 
 private:
     QWidget *buildLeftColumn(QWidget *parent);
@@ -33,4 +36,6 @@ private:
     QPushButton *m_clearButton = nullptr;
     QLabel *m_tipLabel = nullptr;
     int m_tipIndex = 0;
+    QVariantAnimation *m_rotation = nullptr;
+    qreal m_angle = 0.0;
 };
