@@ -22,6 +22,7 @@ public slots:
 signals:
     void newRequested();
     void openRequested();
+    void recentRequested(const QString &path);
     void saveRequested();
     void saveAsRequested();
     void exportRequested();
@@ -62,12 +63,14 @@ private:
     void buildSetMenu();
     void buildViewMenu();
     void buildHelpMenu();
+    void rebuildRecentMenu();
 
     QAction *makeAction(QMenu *menu,
                         const QString &text,
                         const QKeySequence &shortcut,
                         void (MainMenuBar::*signal)());
 
+    QMenu *m_recentMenu = nullptr;
     QAction *m_saveAction = nullptr;
     QAction *m_importPdfAction = nullptr;
     QAction *m_importMidiAction = nullptr;

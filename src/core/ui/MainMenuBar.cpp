@@ -1,7 +1,10 @@
 #include "MainMenuBar.h"
+#include "core/RecentFiles.h"
 
 #include <QAction>
 #include <QActionGroup>
+#include <QFileInfo>
+#include <QDir>
 #include <QKeySequence>
 #include <QList>
 #include <QMenu>
@@ -143,8 +146,9 @@ void MainMenuBar::buildFileMenu()
     makeAction(menu, tr("Новый"), QKeySequence::New, &MainMenuBar::newRequested);
     makeAction(menu, tr("Открыть…"), QKeySequence::Open, &MainMenuBar::openRequested);
 
-    QMenu *recentMenu = menu->addMenu(tr("Недавние файлы"));
-    addItem(recentMenu, tr("Нет недавних файлов"))->setEnabled(false);
+    m_recentMenu = menu->addMenu(tr("Недавние файлы"));
+    connect(m_recentMenu, &QMenu::aboutToShow, this, &MainMenuBar::rebuildRecentMenu);
+    rebuildRecentMenu();
     menu->addSeparator();
 
     m_saveAction = makeAction(menu, tr("Сохранить"), QKeySequence::Save, &MainMenuBar::saveRequested);
@@ -164,6 +168,28 @@ void MainMenuBar::buildFileMenu()
 
     makeAction(menu, tr("Закрыть вкладку"), QKeySequence::Close, &MainMenuBar::closeTabRequested);
     makeAction(menu, tr("Выход"), QKeySequence::Quit, &MainMenuBar::exitRequested);
+}
+
+void MainMenuBar::rebuildRecentMenu()
+{
+    m_recentMenu->clear();
+    const QStringList paths = RecentFiles::paths();
+    if(paths.isEmpty()){
+        addItem(m_recentMenu, tr("Нет недавних файлов"))->setEnabled(false);
+        return;
+    }
+
+    for(const QString &path : paths){
+        QString title = QFileInfo(path).fileName();
+        title.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        QAction *action = addItem(m_recentMenu, title);
+        action->setToolTip(QDir::toNativeSeparators(path));
+        action->setStatusTip(QDir::toNativeSeparators(path));
+        connect(action, &QAction::triggered, this, [this, path]{ emit recentRequested(path); });
+    }
+    m_recentMenu->addSeparator();
+    QAction *clear = addItem(m_recentMenu, tr("Очистить список"));
+    connect(clear, &QAction::triggered, this, []{ RecentFiles::clear(); });
 }
 
 void MainMenuBar::buildEditMenu()

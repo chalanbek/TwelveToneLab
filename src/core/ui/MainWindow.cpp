@@ -241,6 +241,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(m_menuBar, &MainMenuBar::newRequested,       this, &MainWindow::newFile);
     connect(m_menuBar, &MainMenuBar::openRequested,      this, &MainWindow::openFile);
+    connect(m_menuBar, &MainMenuBar::recentRequested,    this, &MainWindow::openFileAt);
     connect(m_menuBar, &MainMenuBar::saveRequested,      this, &MainWindow::saveCurrentFile);
     connect(m_menuBar, &MainMenuBar::saveAsRequested,    this, &MainWindow::saveCurrentFileAs);
     connect(m_menuBar, &MainMenuBar::importPdfRequested, this, &MainWindow::importPdf);
