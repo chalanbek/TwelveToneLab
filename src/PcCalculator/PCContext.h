@@ -7,6 +7,7 @@
 #include "PdfState.h"
 #include "MidiState.h"
 #include "AnalysisState.h"
+#include "PCSnapshot.h"
 
 /**
  * @brief A class representing the primary interfaces for user interaction with sets of pitch classes.
@@ -279,6 +280,14 @@ public:
      * @param to New position.
      */
     void moveAnalysisItem(int from, int to);
+
+    PCCalc::MatrixType getMatrixType() const;
+    PCCalc::SetType getSubSetsType() const;
+    PCCalc::SetType getSupSetsType() const;
+
+    PCSnapshot snapshot() const;
+
+    void restore(const PCSnapshot &snapshot);
 
     const PCString &getUserSetInput() const;
     const PCString &getUserForteNuberInput() const;

@@ -2,6 +2,8 @@
 #include <vector>
 #include <string>
 #include <array>
+#include <cstdint>
+#include <memory>
 
 constexpr size_t IC_VEC_SIZE = 6;
 
@@ -19,6 +21,8 @@ using PCVector   = std::vector<int>;
 using ICVector   = std::array<int, IC_VEC_SIZE>;
 // using PCMatrix   = std::vector<std::vector<int>>;
 using PCInitList = std::initializer_list<int>;
+using PCBytes    = std::vector<std::uint8_t>;
+using PCBytesPtr = std::shared_ptr<const PCBytes>;
 
 /**
  * @namespace PCCalc

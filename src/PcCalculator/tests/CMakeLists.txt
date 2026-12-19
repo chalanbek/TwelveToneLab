@@ -6,6 +6,7 @@ add_executable(pc_calculator_tests
     test_pc_context.cpp
     test_pc_matrix.cpp
     test_pc_analysis.cpp
+    test_pc_project.cpp
     pc_calculator_test_defines.h
 )
 

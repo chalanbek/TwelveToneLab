@@ -147,13 +147,14 @@ private:
 
 class ReplacePdfAction final : public PCAction{
 public:
-    explicit ReplacePdfAction(const PCString &path);
+    explicit ReplacePdfAction(const PCString &path, PCBytesPtr data = nullptr);
 
     bool execute(PCContext &context) override;
     void cancel(PCContext &context) override;
 
 private:
     PCString m_path;
+    PCBytesPtr m_data;
     PdfState m_previous;
 };
 
@@ -196,13 +197,14 @@ private:
 
 class ReplaceMidiAction final : public PCAction{
 public:
-    explicit ReplaceMidiAction(const PCString &path);
+    explicit ReplaceMidiAction(const PCString &path, PCBytesPtr data = nullptr);
 
     bool execute(PCContext &context) override;
     void cancel(PCContext &context) override;
 
 private:
     PCString m_path;
+    PCBytesPtr m_data;
     MidiState m_previous;
 };
 

@@ -26,6 +26,8 @@ public:
     void markSaved();
     bool importPdf(const QString &path);
     bool importMidi(const QString &path);
+    PCSnapshot snapshot() const;
+    void restore(const PCSnapshot &snapshot);
     void clearPanelFocus();
     bool handlePdfKey(int key);
     bool handleMidiKey(int key);

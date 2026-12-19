@@ -3,6 +3,7 @@ add_library(core STATIC
     logging.cpp            logging.h
     CommandHistory.cpp     CommandHistory.h
     RecentFiles.cpp        RecentFiles.h
+    ProjectFile.cpp        ProjectFile.h
     defines.h
 )
 

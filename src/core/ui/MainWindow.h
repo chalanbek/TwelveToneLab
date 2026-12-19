@@ -40,6 +40,8 @@ private:
     void switchTab(int step);
     void updateTabTitle(DocumentWorkspace *workspace);
     bool saveWorkspace(DocumentWorkspace *workspace);
+    bool saveWorkspaceAs(DocumentWorkspace *workspace);
+    bool writeWorkspace(DocumentWorkspace *workspace, const QString &path);
     void resolveUnsaved(std::vector<DocumentWorkspace *> pending, std::function<void()> onResolved);
     std::vector<DocumentWorkspace *> workspaces() const;
 

@@ -1,5 +1,7 @@
 #include "PdfPageView.h"
 
+#include <QBuffer>
+#include <QByteArray>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileInfo>
@@ -48,9 +50,18 @@ PdfPageView::PdfPageView(QWidget *parent)
     setAcceptDrops(true);
 }
 
-bool PdfPageView::canOpen(const QString &path){
+namespace {
+QByteArray toByteArray(const PCBytes &pdfBytes){
+    return QByteArray(reinterpret_cast<const char *>(pdfBytes.data()), static_cast<qsizetype>(pdfBytes.size()));
+}
+}
+
+bool PdfPageView::canOpen(const PCBytes &pdfBytes){
+    QBuffer buffer;
+    buffer.setData(toByteArray(pdfBytes));
+    if(!buffer.open(QIODevice::ReadOnly)) return false;
     QPdfDocument document;
-    document.load(path);
+    document.load(&buffer);
     return document.status() == QPdfDocument::Status::Ready && document.pageCount() > 0;
 }
 
@@ -59,16 +70,25 @@ void PdfPageView::setAnnotations(std::vector<PdfAnnotation> annotations){
     viewport()->update();
 }
 
-bool PdfPageView::load(const QString &path){
+bool PdfPageView::load(const PCBytes &pdfBytes){
+    auto *buffer = new QBuffer(this);
+    buffer->setData(toByteArray(pdfBytes));
+    if(!buffer->open(QIODevice::ReadOnly)){
+        delete buffer;
+        return false;
+    }
     auto *document = new QPdfDocument(this);
-    document->load(path);
+    document->load(buffer);
     if(document->status() != QPdfDocument::Status::Ready || document->pageCount() <= 0){
         delete document;
+        delete buffer;
         return false;
     }
 
     delete m_document;
+    delete m_buffer;
     m_document = document;
+    m_buffer = buffer;
     m_cache.clear();
     m_annotations.clear();
     m_draft.reset();
@@ -86,7 +106,9 @@ bool PdfPageView::load(const QString &path){
 void PdfPageView::unload(){
     if(!m_document) return;
     delete m_document;
+    delete m_buffer;
     m_document = nullptr;
+    m_buffer = nullptr;
     m_cache.clear();
     m_annotations.clear();
     m_draft.reset();

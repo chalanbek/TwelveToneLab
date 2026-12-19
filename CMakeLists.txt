@@ -28,6 +28,7 @@ add_subdirectory(src/PcCalculator)
 add_subdirectory(src/core)
 add_subdirectory(src/PdfViewer)
 add_subdirectory(src/MidiViewer)
+add_subdirectory(src/AnalysisViewer)
 
 qt_add_executable(${ProjectName}
     src/main.cpp

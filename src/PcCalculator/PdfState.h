@@ -18,6 +18,7 @@ struct PdfMark{
 
 struct PdfState{
     PCString path;
+    PCBytesPtr data;
     std::vector<PdfMark> marks;
 };
 

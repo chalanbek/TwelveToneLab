@@ -64,6 +64,8 @@ public:
      */
     int getId() const;
 
+    const PCSet &getSet() const;
+
     /**
      * @brief Set the identifier of the result.
      * @param id New identifier.

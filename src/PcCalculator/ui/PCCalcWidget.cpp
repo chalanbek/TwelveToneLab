@@ -3,6 +3,7 @@
 #include "PCClockWidget.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QGridLayout>
@@ -10,6 +11,7 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QStringList>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -127,6 +129,7 @@ void PCCalcWidget::perform(std::unique_ptr<PCAction> action){
 
 void PCCalcWidget::refresh(){
     syncCheckBoxes();
+    syncControls();
     updateTextFields();
 }
 
@@ -194,6 +197,18 @@ std::vector<int> PCCalcWidget::checkedPcs() const{
 void PCCalcWidget::syncCheckBoxes(){
     for(int k = 0; k < 12; ++k)
         m_pcsCheckBoxes[k]->setChecked(m_context->contains(k));
+}
+
+void PCCalcWidget::syncControls(){
+    auto select = [](QComboBox *box, int index){
+        const QSignalBlocker blocker(box);
+        box->setCurrentIndex(index);
+    };
+    const int subsets = static_cast<int>(m_context->getSubSetsType());
+    const int supsets = static_cast<int>(m_context->getSupSetsType());
+    select(ui->subsetTypeComboBox, subsets < 0 ? 0 : subsets - 2);
+    select(ui->supsetTypeComboBox, supsets < 0 ? 0 : supsets - 2);
+    select(ui->matrixTypeComboBox, static_cast<int>(m_context->getMatrixType()) + 1);
 }
 
 void PCCalcWidget::rotateSet(int semitones){

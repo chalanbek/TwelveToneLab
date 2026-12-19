@@ -10,14 +10,29 @@
 #include "AnalysisViewer/ui/AnalysisPanel.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QStringList>
 #include <QStyle>
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace {
+constexpr qint64 kMaxPdfSize  = 256 * 1024 * 1024;
+constexpr qint64 kMaxMidiSize = 16 * 1024 * 1024;
+
+PCBytesPtr readFile(const QString &path, qint64 limit){
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly)) return nullptr;
+    const qint64 size = file.size();
+    if(size <= 0 || size > limit) return nullptr;
+    PCBytes bytes(static_cast<size_t>(size));
+    if(file.read(reinterpret_cast<char *>(bytes.data()), size) != size) return nullptr;
+    return std::make_shared<const PCBytes>(std::move(bytes));
+}
+
 QString annotationText(const PCContext &context, PdfTool tool){
     PCPitches pcs = context.getNormalForm();
     if(pcs.size() == 0) return QString();
@@ -145,8 +160,9 @@ void DocumentWorkspace::connectPdfPanel(){
 }
 
 bool DocumentWorkspace::importPdf(const QString &path){
-    if(!PdfPageView::canOpen(path)) return false;
-    perform(std::make_unique<ReplacePdfAction>(path.toStdString()));
+    const PCBytesPtr pdfFile = readFile(path, kMaxPdfSize);
+    if(!pdfFile || !PdfPageView::canOpen(*pdfFile)) return false;
+    perform(std::make_unique<ReplacePdfAction>(path.toStdString(), pdfFile));
     m_leftBlock->showPdfPage();
     return true;
 }
@@ -177,8 +193,9 @@ void DocumentWorkspace::connectMidiPanel(){
 }
 
 bool DocumentWorkspace::importMidi(const QString &path){
-    if(!MidiPanel::canOpen(path)) return false;
-    perform(std::make_unique<ReplaceMidiAction>(path.toStdString()));
+    const PCBytesPtr midiFile = readFile(path, kMaxMidiSize);
+    if(!midiFile || !MidiPanel::canOpen(*midiFile)) return false;
+    perform(std::make_unique<ReplaceMidiAction>(path.toStdString(), midiFile));
     m_leftBlock->showMidiPage();
     return true;
 }
@@ -259,6 +276,18 @@ void DocumentWorkspace::redo(){
         rebuildViews();
         updateModified();
     }
+}
+
+PCSnapshot DocumentWorkspace::snapshot() const{
+    return m_context.snapshot();
+}
+
+void DocumentWorkspace::restore(const PCSnapshot &snapshot){
+    m_descriptionEditor->hide();
+    m_context.restore(snapshot);
+    m_history.clear();
+    rebuildViews();
+    updateModified();
 }
 
 void DocumentWorkspace::markSaved(){

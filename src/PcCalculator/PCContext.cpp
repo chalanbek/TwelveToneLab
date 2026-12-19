@@ -68,6 +68,9 @@ void PCContext::setSupSetsType(PCCalc::SetType type){
 const PCString &PCContext::getUserForteNuberInput() const {return m_userForteNumberInput;}
 const PCString &PCContext::getUserSetInput() const {return m_userSetInput;}
 const PCMatrix &PCContext::getMatrix() const{return  m_matrix;}
+PCCalc::MatrixType PCContext::getMatrixType() const{return m_matrixType;}
+PCCalc::SetType PCContext::getSubSetsType() const{return m_subsetsType;}
+PCCalc::SetType PCContext::getSupSetsType() const{return m_supsetsType;}
 const std::vector<PCSet> &PCContext::getSubSets() const{return m_subsets;}
 const std::vector<PCSet> &PCContext::getSupSets() const{return m_supsets;}
 const PCString &PCContext::getSubSetsText() const{return m_subsetsText;}
@@ -208,6 +211,61 @@ const MidiState &PCContext::getMidi() const{ return m_midi; }
 void PCContext::setMidi(const MidiState &midi){ m_midi = midi; }
 
 const AnalysisState &PCContext::getAnalysis() const{ return m_analysis; }
+
+PCSnapshot PCContext::snapshot() const{
+    PCSnapshot result;
+    for(int pc : m_set) result.set.push_back(pc);
+    result.userSetInput = m_userSetInput;
+    result.userForteNumberInput = m_userForteNumberInput;
+    result.matrixType = m_matrixType;
+    result.subsetsType = m_subsetsType;
+    result.supsetsType = m_supsetsType;
+    for(const PCResult &item : m_results){
+        PCResultRecord record;
+        record.id = item.getId();
+        const PCPitches normal = item.getSet().getNormalForm();
+        for(int pc : normal) record.pcs.push_back(pc);
+        record.description = item.getDesription();
+        result.results.push_back(std::move(record));
+    }
+    result.nextResultId = m_nextResultId;
+    result.pdf = m_pdf;
+    result.pdfStyle = m_pdfStyle;
+    result.midi = m_midi;
+    result.analysis = m_analysis;
+    return result;
+}
+
+void PCContext::restore(const PCSnapshot &snapshot){
+    m_set.clear();
+    for(int pc : snapshot.set) m_set.addPc(pc);
+    m_set.adjustNumberBySet();
+    m_userSetInput = snapshot.userSetInput;
+    m_userForteNumberInput = snapshot.userForteNumberInput;
+    m_matrixType = snapshot.matrixType;
+    m_subsetsType = snapshot.subsetsType;
+    m_supsetsType = snapshot.supsetsType;
+    recalculateContext();
+
+    m_results.clear();
+    int nextId = std::max(snapshot.nextResultId, 1);
+    for(const PCResultRecord &record : snapshot.results){
+        const PCPitches pitches(record.pcs);
+        PCSet set(pitches);
+        if(!PCCalc::checkSetSize(static_cast<int>(set.size()))) continue;
+        set.adjustNumberBySet();
+        PCResult item(set, record.description);
+        item.setId(record.id);
+        m_results.push_back(item);
+        nextId = std::max(nextId, record.id + 1);
+    }
+    m_nextResultId = nextId;
+
+    m_pdf = snapshot.pdf;
+    m_pdfStyle = snapshot.pdfStyle;
+    m_midi = snapshot.midi;
+    m_analysis = snapshot.analysis;
+}
 
 const PCResult *PCContext::findResult(int id) const{
     for(const PCResult &result : m_results)

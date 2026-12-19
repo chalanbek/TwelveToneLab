@@ -19,6 +19,7 @@ const PCString &PCResult::getPrimeForm() const {return m_primeFormString;}
 const PCString &PCResult::getVector() const {return m_vectorString;}
 const PCString &PCResult::getDesription() const {return m_description;}
 int PCResult::getId() const {return m_id;}
+const PCSet &PCResult::getSet() const {return m_set;}
 void PCResult::setId(int id){m_id = id;}
 
 void PCResult::formStrings(){

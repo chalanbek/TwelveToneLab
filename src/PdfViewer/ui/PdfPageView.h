@@ -8,6 +8,7 @@
 #include <vector>
 #include "PdfAnnotation.h"
 
+class QBuffer;
 class QPdfDocument;
 
 class PdfPageView : public QAbstractScrollArea {
@@ -15,8 +16,8 @@ class PdfPageView : public QAbstractScrollArea {
 public:
     explicit PdfPageView(QWidget *parent = nullptr);
 
-    static bool canOpen(const QString &path);
-    bool load(const QString &path);
+    static bool canOpen(const PCBytes &pdfBytes);
+    bool load(const PCBytes &pdfBytes);
     void setAnnotations(std::vector<PdfAnnotation> annotations);
     void unload();
     bool hasDocument() const;
@@ -79,6 +80,7 @@ private:
     void setDropHighlighted(bool highlighted);
 
     QPdfDocument *m_document = nullptr;
+    QBuffer *m_buffer = nullptr;
     std::vector<QRectF> m_pages;
     QMap<int, QImage> m_cache;
     QSizeF m_contentSize;

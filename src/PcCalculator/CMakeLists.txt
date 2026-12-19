@@ -8,6 +8,8 @@ add_library(pc_calculator STATIC
     PCMatrix.cpp PCMatrix.h
     PCResult.cpp PCResult.h
     PCAction.cpp PCAction.h
+    PCProject.cpp PCProject.h
+    PCSnapshot.h
     PCDefines.h
     PdfState.h
     MidiState.h

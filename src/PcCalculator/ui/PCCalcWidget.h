@@ -53,6 +53,7 @@ private:
     void perform(std::unique_ptr<PCAction> action);
     std::vector<int> checkedPcs() const;
     void syncCheckBoxes();
+    void syncControls();
     void updateTextFields();
     void updateRecordButton();
     void updateRelatedSets();

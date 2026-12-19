@@ -9,9 +9,12 @@
 #include "HomePage.h"
 #include "PcCalculator/ui/PCCalcWidget.h"
 #include "core/defines.h"
+#include "core/ProjectFile.h"
+#include "core/RecentFiles.h"
 #include "PcCalculator/ForteTable.h"
 #include "PcCalculator/PCSetClass.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -21,6 +24,7 @@
 #include <algorithm>
 #include <QIODevice>
 #include <QCloseEvent>
+#include <optional>
 #include <QEvent>
 #include <QHoverEvent>
 #include <QKeyEvent>
@@ -138,22 +142,28 @@ QString forteTableHtml(int setSize)
 namespace {
 constexpr const char *kProjectSuffix = "ttan";
 
-QString chooseNewFilePath()
+QString normalizedPath(const QString &path)
+{
+    return QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+}
+
+QString chooseProjectPath(const QString &title, const QString &acceptText, const QString &suggestedPath)
 {
     const QString lastDirectoryKey = QStringLiteral("paths/lastDirectory");
     QSettings settings;
-    const QString startDirectory = settings.value(
-        lastDirectoryKey,
-        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString();
+    const QString startDirectory = suggestedPath.isEmpty()
+        ? settings.value(lastDirectoryKey,
+                         QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString()
+        : QFileInfo(suggestedPath).absolutePath();
 
-    QFileDialog dialog(nullptr, MainWindow::tr("Создать файл"), startDirectory);
+    QFileDialog dialog(nullptr, title, startDirectory);
     dialog.setWindowModality(Qt::ApplicationModal);
     dialog.setAcceptMode(QFileDialog::AcceptSave);
     dialog.setFileMode(QFileDialog::AnyFile);
     dialog.setNameFilter(MainWindow::tr("Проекты Twelve Tone Lab (*.ttan)"));
     dialog.setDefaultSuffix(QString::fromLatin1(kProjectSuffix));
-    dialog.setLabelText(QFileDialog::Accept, MainWindow::tr("Создать"));
-    dialog.selectFile(MainWindow::tr("Без названия"));
+    dialog.setLabelText(QFileDialog::Accept, acceptText);
+    dialog.selectFile(suggestedPath.isEmpty() ? MainWindow::tr("Без названия") : QFileInfo(suggestedPath).fileName());
     if(dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty()) return QString();
 
     QString path = QFileInfo(dialog.selectedFiles().first()).absoluteFilePath();
@@ -414,17 +424,59 @@ void MainWindow::resolveUnsaved(std::vector<DocumentWorkspace *> pending, std::f
 }
 
 bool MainWindow::saveWorkspace(DocumentWorkspace *workspace){
-    Q_UNUSED(workspace)
-    return false;
+    PCContext *context = workspace->context();
+    if(!context->hasPath()) return saveWorkspaceAs(workspace);
+    return writeWorkspace(workspace, QString::fromStdString(context->getPath()));
+}
+
+bool MainWindow::saveWorkspaceAs(DocumentWorkspace *workspace){
+    PCContext *context = workspace->context();
+    const QString suggested = context->hasPath() ? QString::fromStdString(context->getPath()) : QString();
+    const QString chosen = chooseProjectPath(tr("Сохранить как"), tr("Сохранить"), suggested);
+    if(chosen.isEmpty()) return false;
+
+    const QString path = normalizedPath(chosen);
+    for(DocumentWorkspace *other : workspaces()){
+        if(other == workspace || other->context()->getPath() != path.toStdString()) continue;
+        QMessageBox::warning(this, tr("Сохранить как"),
+                             tr("Файл «%1» уже открыт в другой вкладке.").arg(QFileInfo(path).fileName()));
+        return false;
+    }
+    return writeWorkspace(workspace, path);
+}
+
+bool MainWindow::writeWorkspace(DocumentWorkspace *workspace, const QString &path){
+    QString error;
+    if(!ProjectFile::save(path, workspace->snapshot(), &error)){
+        QMessageBox::warning(this, tr("Сохранение"),
+                             tr("Не удалось сохранить «%1».\n%2").arg(QFileInfo(path).fileName(), error));
+        return false;
+    }
+
+    PCContext *context = workspace->context();
+    context->setPath(path.toStdString());
+    context->setName(QFileInfo(path).fileName().toStdString());
+    workspace->markSaved();
+    updateTabTitle(workspace);
+    RecentFiles::add(path);
+    return true;
 }
 
 void MainWindow::newFile(){
     if(m_confirmOverlay->isVisible()) return;
 
-    const QString path = chooseNewFilePath();
-    if(path.isEmpty()) return;
+    const QString chosen = chooseProjectPath(tr("Создать файл"), tr("Создать"), QString());
+    if(chosen.isEmpty()) return;
+    const QString path = normalizedPath(chosen);
     if(activateFile(path)) return;
 
+    QString error;
+    if(!ProjectFile::save(path, PCSnapshot(), &error)){
+        QMessageBox::warning(this, tr("Создать файл"),
+                             tr("Не удалось создать «%1».\n%2").arg(QFileInfo(path).fileName(), error));
+        return;
+    }
+    RecentFiles::add(path);
     addFileTab(QFileInfo(path).fileName(), path);
 }
 
@@ -438,7 +490,26 @@ bool MainWindow::activateFile(const QString &path){
 }
 
 void MainWindow::openFileAt(const QString &path){
-    if(activateFile(path)) return;
+    if(m_confirmOverlay->isVisible()) return;
+    const QString normalized = normalizedPath(path);
+    if(activateFile(normalized)) return;
+
+    QString error;
+    const std::optional<PCSnapshot> snapshot = ProjectFile::load(normalized, &error);
+    if(!snapshot){
+        QMessageBox::warning(this, tr("Открыть файл"),
+                             tr("Не удалось открыть «%1».\n%2").arg(QFileInfo(normalized).fileName(), error));
+        if(!QFileInfo::exists(normalized)){
+            RecentFiles::remove(normalized);
+            m_homePage->refreshRecent();
+        }
+        return;
+    }
+
+    const int index = addFileTab(QFileInfo(normalized).fileName(), normalized);
+    if(auto *workspace = qobject_cast<DocumentWorkspace *>(ui->workspaceStack->widget(index)))
+        workspace->restore(*snapshot);
+    RecentFiles::add(normalized);
 }
 
 void MainWindow::updateHomeVisibility(){
@@ -451,12 +522,28 @@ void MainWindow::updateHomeVisibility(){
 }
 
 void MainWindow::openFile(){
+    if(m_confirmOverlay->isVisible()) return;
+
+    const QString directoryKey = QStringLiteral("paths/lastDirectory");
+    QSettings settings;
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Открыть файл"),
+        settings.value(directoryKey,
+                       QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString(),
+        tr("Проекты Twelve Tone Lab (*.ttan)"));
+    if(path.isEmpty()) return;
+    settings.setValue(directoryKey, QFileInfo(path).absolutePath());
+    openFileAt(path);
 }
 
 void MainWindow::saveCurrentFile(){
+    if(m_confirmOverlay->isVisible()) return;
+    if(DocumentWorkspace *workspace = currentWorkspace()) saveWorkspace(workspace);
 }
 
 void MainWindow::saveCurrentFileAs(){
+    if(m_confirmOverlay->isVisible()) return;
+    if(DocumentWorkspace *workspace = currentWorkspace()) saveWorkspaceAs(workspace);
 }
 
 void MainWindow::importPdf(){

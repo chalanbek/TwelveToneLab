@@ -7,6 +7,11 @@ namespace {
 bool validIndex(const PCContext &context, int index){
     return index >= 0 && index < static_cast<int>(context.getResults().size());
 }
+
+bool sameBytes(const PCBytesPtr &a, const PCBytesPtr &b){
+    if(!a || !b) return !a && !b;
+    return a == b || *a == *b;
+}
 }
 
 bool PCSetAction::execute(PCContext &context){
@@ -98,12 +103,13 @@ void EditDescriptionAction::cancel(PCContext &context){
     context.setResultDescription(m_index, m_previousDescription);
 }
 
-ReplacePdfAction::ReplacePdfAction(const PCString &path) : m_path(path){}
+ReplacePdfAction::ReplacePdfAction(const PCString &path, PCBytesPtr data) : m_path(path), m_data(std::move(data)){}
 
 bool ReplacePdfAction::execute(PCContext &context){
-    if(context.getPdf().path == m_path) return false;
-    m_previous = context.getPdf();
-    context.setPdf(PdfState{m_path, {}});
+    const PdfState &current = context.getPdf();
+    if(current.path == m_path && sameBytes(current.data, m_data)) return false;
+    m_previous = current;
+    context.setPdf(PdfState{m_path, m_data, {}});
     return true;
 }
 
@@ -136,13 +142,15 @@ void SetPdfStyleAction::cancel(PCContext &context){
     context.setPdfStyle(m_previous);
 }
 
-ReplaceMidiAction::ReplaceMidiAction(const PCString &path) : m_path(path){}
+ReplaceMidiAction::ReplaceMidiAction(const PCString &path, PCBytesPtr data) : m_path(path), m_data(std::move(data)){}
 
 bool ReplaceMidiAction::execute(PCContext &context){
-    if(context.getMidi().path == m_path) return false;
-    m_previous = context.getMidi();
+    const MidiState &current = context.getMidi();
+    if(current.path == m_path && sameBytes(current.data, m_data)) return false;
+    m_previous = current;
     MidiState midi;
     midi.path = m_path;
+    midi.data = m_data;
     context.setMidi(midi);
     return true;
 }

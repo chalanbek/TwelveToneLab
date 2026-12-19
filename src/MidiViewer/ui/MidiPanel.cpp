@@ -339,12 +339,12 @@ QWidget *MidiPanel::buildSongPage(){
     return page;
 }
 
-bool MidiPanel::canOpen(const QString &path){
-    return MidiReader::load(path.toStdString()).has_value();
+bool MidiPanel::canOpen(const PCBytes &midiBytes){
+    return MidiReader::parse(midiBytes).has_value();
 }
 
 void MidiPanel::setState(const MidiState &state){
-    const bool reload = state.path != m_state.path;
+    const bool reload = state.data != m_state.data;
     m_state = state;
     if(reload) load();
     if(!m_song) return;
@@ -367,8 +367,8 @@ void MidiPanel::load(){
     m_player->setSong(nullptr);
     m_emptyError->clear();
     m_errorLabel->hide();
-    if(!m_state.path.empty()){
-        m_song = MidiReader::load(m_state.path);
+    if(m_state.data){
+        m_song = MidiReader::parse(*m_state.data);
         if(!m_song) showOpenError(QString::fromStdString(m_state.path));
     }
     m_emptyPage->setVisible(!m_song);

@@ -18,7 +18,7 @@ class MidiPanel : public QWidget {
 public:
     explicit MidiPanel(QWidget *parent = nullptr);
 
-    static bool canOpen(const QString &path);
+    static bool canOpen(const PCBytes &midiBytes);
     void setState(const MidiState &state);
     void showOpenError(const QString &path);
     void togglePlayback();

@@ -30,7 +30,7 @@ private:
     void updateControls();
     void showHint(const QString &text);
 
-    QString m_path;
+    PCBytesPtr m_data;
     PdfPageView *m_view = nullptr;
     PdfToolBar *m_toolBar = nullptr;
     QLabel *m_hintLabel = nullptr;

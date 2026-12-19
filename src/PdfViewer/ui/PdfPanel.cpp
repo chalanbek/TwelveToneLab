@@ -91,10 +91,10 @@ PdfPanel::PdfPanel(QWidget *parent)
 
 void PdfPanel::setState(const PdfState &state, const PdfStyle &style){
     const QString path = QString::fromStdString(state.path);
-    if(path != m_path){
-        m_path = path;
+    if(state.data != m_data){
+        m_data = state.data;
         m_hintLabel->hide();
-        const bool loaded = !path.isEmpty() && m_view->load(path);
+        const bool loaded = m_data && m_view->load(*m_data);
         if(!loaded){
             m_toolBar->reset();
             m_view->unload();
@@ -102,7 +102,7 @@ void PdfPanel::setState(const PdfState &state, const PdfStyle &style){
         const QString name = loaded ? QFileInfo(path).fileName() : QString();
         m_nameLabel->setText(name);
         m_nameLabel->setToolTip(name);
-        if(!loaded && !path.isEmpty())
+        if(!loaded && m_data)
             showOpenError(path);
     }
 
