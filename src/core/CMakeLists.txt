@@ -4,6 +4,7 @@ add_library(core STATIC
     CommandHistory.cpp     CommandHistory.h
     RecentFiles.cpp        RecentFiles.h
     ProjectFile.cpp        ProjectFile.h
+    AppSettings.h
     defines.h
 )
 

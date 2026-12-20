@@ -31,6 +31,7 @@ public:
     void clearPanelFocus();
     bool handlePdfKey(int key);
     bool handleMidiKey(int key);
+    void applySettings();
 
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);

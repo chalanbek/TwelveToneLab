@@ -1,4 +1,5 @@
 #include "AnalysisPanel.h"
+#include "core/AppSettings.h"
 
 #include <QApplication>
 #include <QEnterEvent>
@@ -627,8 +628,11 @@ void AnalysisPanel::setData(const AnalysisState &state, const std::vector<PCResu
 
     m_revealCanvasIndex = -1;
     if(grew && pendingMatrix >= 0 && pendingMatrix < static_cast<int>(m_state.canvas.size())
-       && m_state.canvas[static_cast<size_t>(pendingMatrix)].type == AnalysisItem::Type::Matrix)
+       && m_state.canvas[static_cast<size_t>(pendingMatrix)].type == AnalysisItem::Type::Matrix){
         m_revealCanvasIndex = pendingMatrix;
+        if(AppSettings::expandMatrices())
+            m_expandedMatrices.insert(m_state.canvas[static_cast<size_t>(pendingMatrix)].refId);
+    }
 
     if(pending >= 0 && findText(pending)){
         m_editId = pending;

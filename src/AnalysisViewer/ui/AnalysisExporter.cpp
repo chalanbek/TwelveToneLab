@@ -1,5 +1,6 @@
 #include "AnalysisExporter.h"
 #include "PcCalculator/PCMatrix.h"
+#include "core/AppSettings.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QColor>
@@ -74,6 +75,15 @@ const AnalysisTextBlock *findText(const AnalysisState &state, int id){
     for(const AnalysisTextBlock &block : state.texts)
         if(block.id == id) return &block;
     return nullptr;
+}
+
+QPageSize::PageSizeId pageSizeFromSetting(){
+    const QString name = AppSettings::exportPageSize();
+    if(name == QLatin1String("A3")) return QPageSize::A3;
+    if(name == QLatin1String("A5")) return QPageSize::A5;
+    if(name == QLatin1String("Letter")) return QPageSize::Letter;
+    if(name == QLatin1String("Legal")) return QPageSize::Legal;
+    return QPageSize::A4;
 }
 
 QString matrixTypeName(int type){
@@ -260,7 +270,7 @@ Status exportPdf(const AnalysisState &state, const std::vector<PCResult> &result
 
     QPdfWriter writer(&file);
     writer.setResolution(kResolution);
-    writer.setPageSize(QPageSize(QPageSize::A4));
+    writer.setPageSize(QPageSize(pageSizeFromSetting()));
     writer.setPageMargins(QMarginsF(0, 0, 0, 0));
     writer.setCreator(QCoreApplication::applicationName());
     writer.setTitle(title.isEmpty() ? text("Анализ") : title);
@@ -326,6 +336,7 @@ Status exportPdf(const AnalysisState &state, const std::vector<PCResult> &result
     const int pages = std::max(1, document.pageCount());
     QFont footerFont = bodyFont;
     footerFont.setPointSizeF(kFooterPt);
+    const bool showFooter = AppSettings::exportFooter();
     bool failed = false;
     for(int page = 0; page < pages; ++page){
         if(page > 0 && !writer.newPage()){
@@ -338,14 +349,16 @@ Status exportPdf(const AnalysisState &state, const std::vector<PCResult> &result
         document.drawContents(&painter, QRectF(0, page * contentHeight, contentWidth, contentHeight));
         painter.restore();
 
-        painter.save();
-        painter.setFont(footerFont);
-        painter.setPen(kMuted);
-        const QRectF footer(marginSide, pageHeight - marginBottom + dots(kFooterOffset),
-                            contentWidth, dots(kFooterHeight));
-        painter.drawText(footer, Qt::AlignLeft | Qt::AlignVCenter, title);
-        painter.drawText(footer, Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("%1 / %2").arg(page + 1).arg(pages));
-        painter.restore();
+        if(showFooter){
+            painter.save();
+            painter.setFont(footerFont);
+            painter.setPen(kMuted);
+            const QRectF footer(marginSide, pageHeight - marginBottom + dots(kFooterOffset),
+                                contentWidth, dots(kFooterHeight));
+            painter.drawText(footer, Qt::AlignLeft | Qt::AlignVCenter, title);
+            painter.drawText(footer, Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("%1 / %2").arg(page + 1).arg(pages));
+            painter.restore();
+        }
     }
     painter.end();
 

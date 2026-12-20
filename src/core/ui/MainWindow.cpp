@@ -6,8 +6,10 @@
 #include "ZoomView.h"
 #include "InputOverlay.h"
 #include "ConfirmOverlay.h"
+#include "SettingsOverlay.h"
 #include "HomePage.h"
 #include "PcCalculator/ui/PCCalcWidget.h"
+#include "core/AppSettings.h"
 #include "core/defines.h"
 #include "core/ProjectFile.h"
 #include "core/RecentFiles.h"
@@ -37,6 +39,7 @@
 #include <QKeySequence>
 #include <QMouseEvent>
 #include <QShortcut>
+#include <QTimer>
 #include <QToolButton>
 #include <QResizeEvent>
 #include <QStackedWidget>
@@ -275,8 +278,13 @@ MainWindow::MainWindow(QWidget *parent)
     m_inputOverlay = new InputOverlay(ui->centralwidget);
     connect(ui->fileTabs, &QTabBar::currentChanged, m_inputOverlay, &QWidget::hide);
     m_confirmOverlay = new ConfirmOverlay(ui->centralwidget);
+    m_settingsOverlay = new SettingsOverlay(ui->centralwidget);
+    connect(m_settingsOverlay, &SettingsOverlay::changed, this, &MainWindow::applySettings);
     connectSetMenu();
     connectEditMenu();
+
+    m_autosaveTimer = new QTimer(this);
+    connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::autosave);
 
     connect(m_menuBar, &MainMenuBar::newRequested,       this, &MainWindow::newFile);
     connect(m_menuBar, &MainMenuBar::openRequested,      this, &MainWindow::openFile);
@@ -287,6 +295,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::importMidiRequested, this, &MainWindow::importMidi);
     connect(m_menuBar, &MainMenuBar::exportPdfRequested, this, &MainWindow::exportPdf);
     connect(m_menuBar, &MainMenuBar::exportAnalysisRequested, this, &MainWindow::exportAnalysis);
+    connect(m_menuBar, &MainMenuBar::settingsRequested,  this, &MainWindow::showSettings);
     connect(m_menuBar, &MainMenuBar::fileMenuAboutToShow, this, [this]{
         DocumentWorkspace *workspace = currentWorkspace();
         m_menuBar->setExportPdfEnabled(workspace && workspace->context()->getPdf().data != nullptr);
@@ -304,10 +313,11 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_menuBar, &MainMenuBar::leftPanelToggled,    this, &MainWindow::setLeftPanelVisible);
     connect(m_menuBar, &MainMenuBar::rightPanelToggled,   this, &MainWindow::setRightPanelVisible);
     connect(m_menuBar, &MainMenuBar::resultsPanelToggled, this, &MainWindow::setResultsPanelVisible);
-    connect(m_menuBar, &MainMenuBar::zoomInRequested,     this, [this]{ m_zoomView->zoomIn(); });
-    connect(m_menuBar, &MainMenuBar::zoomOutRequested,    this, [this]{ m_zoomView->zoomOut(); });
-    connect(m_menuBar, &MainMenuBar::zoomResetRequested,  this, [this]{ m_zoomView->resetZoom(); });
+    connect(m_menuBar, &MainMenuBar::zoomInRequested,     this, [this]{ m_zoomView->zoomIn(); saveZoomLevel(); });
+    connect(m_menuBar, &MainMenuBar::zoomOutRequested,    this, [this]{ m_zoomView->zoomOut(); saveZoomLevel(); });
+    connect(m_menuBar, &MainMenuBar::zoomResetRequested,  this, [this]{ m_zoomView->resetZoom(); saveZoomLevel(); });
     connect(m_menuBar, &MainMenuBar::fullScreenRequested, this, &MainWindow::toggleFullScreen);
+    applySettings();
     updateHomeVisibility();
 }
 
@@ -321,6 +331,7 @@ void MainWindow::resizeEvent(QResizeEvent *event){
     if(m_helpOverlay) m_helpOverlay->setGeometry(ui->centralwidget->rect());
     if(m_inputOverlay) m_inputOverlay->setGeometry(ui->centralwidget->rect());
     if(m_confirmOverlay) m_confirmOverlay->setGeometry(ui->centralwidget->rect());
+    if(m_settingsOverlay) m_settingsOverlay->setGeometry(ui->centralwidget->rect());
 }
 
 void MainWindow::keyPressEvent(QKeyEvent *event){
@@ -329,7 +340,8 @@ void MainWindow::keyPressEvent(QKeyEvent *event){
         return;
     }
     const bool plain = !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
-    const bool covered = m_helpOverlay->isVisible() || m_inputOverlay->isVisible() || m_confirmOverlay->isVisible();
+    const bool covered = m_helpOverlay->isVisible() || m_inputOverlay->isVisible()
+                      || m_confirmOverlay->isVisible() || m_settingsOverlay->isVisible();
     DocumentWorkspace *workspace = currentWorkspace();
     if(plain && !covered && workspace && (workspace->handlePdfKey(event->key()) || workspace->handleMidiKey(event->key()))){
         event->accept();
@@ -369,6 +381,10 @@ int MainWindow::addFileTab(const QString &title, const QString &path){
     workspace->context()->setPath(path.toStdString());
     applyPanelVisibility(workspace);
     ui->workspaceStack->addWidget(workspace);
+
+    const int defaultMatrix = AppSettings::defaultMatrixType();
+    if(defaultMatrix >= 0)
+        workspace->calcWidget()->selectMatrixType(static_cast<PCCalc::MatrixType>(defaultMatrix));
 
     connect(workspace, &DocumentWorkspace::modifiedChanged, this, [this, workspace]{
         updateTabTitle(workspace);
@@ -715,6 +731,54 @@ void MainWindow::exportAnalysis(){
         statusBar()->showMessage(tr("Анализ сохранён: %1").arg(name), 5000);
     else
         QMessageBox::warning(this, tr("Экспорт анализа"), tr("Не удалось сохранить «%1».\n%2").arg(name, error));
+}
+
+void MainWindow::showSettings(){
+    if(m_confirmOverlay->isVisible()) return;
+    m_helpOverlay->hide();
+    m_inputOverlay->hide();
+    m_settingsOverlay->open();
+}
+
+void MainWindow::applySettings(){
+    m_zoomView->setLevel(AppSettings::zoomLevel());
+
+    RecentFiles::trim();
+    m_homePage->refreshRecent();
+
+    for(DocumentWorkspace *workspace : workspaces())
+        workspace->applySettings();
+
+    if(AppSettings::autosaveEnabled()){
+        m_autosaveTimer->setInterval(AppSettings::autosaveMinutes() * 60 * 1000);
+        m_autosaveTimer->start();
+    }
+    else m_autosaveTimer->stop();
+}
+
+void MainWindow::saveZoomLevel(){
+    AppSettings::setZoomLevel(m_zoomView->level());
+}
+
+void MainWindow::autosave(){
+    if(m_confirmOverlay->isVisible()) return;
+
+    int saved = 0;
+    for(DocumentWorkspace *workspace : workspaces()){
+        PCContext *context = workspace->context();
+        if(!context->isModified() || !context->hasPath()) continue;
+
+        const QString path = QString::fromStdString(context->getPath());
+        QString error;
+        if(!ProjectFile::save(path, workspace->snapshot(), &error)){
+            statusBar()->showMessage(
+                tr("Не удалось выполнить автосохранение «%1»: %2").arg(QFileInfo(path).fileName(), error), 8000);
+            continue;
+        }
+        workspace->markSaved();
+        ++saved;
+    }
+    if(saved > 0) statusBar()->showMessage(tr("Автосохранено файлов: %1").arg(saved), 4000);
 }
 
 void MainWindow::setLeftPanelVisible(bool visible){

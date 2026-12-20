@@ -1,9 +1,10 @@
 #include "CommandHistory.h"
 
+#include <algorithm>
 #include <utility>
 
 CommandHistory::CommandHistory(PCContext &context, std::size_t limit)
-    : m_context(context), m_limit(limit){}
+    : m_context(context), m_limit(std::max<std::size_t>(1, limit)){}
 
 bool CommandHistory::execute(std::unique_ptr<PCAction> action){
     if(!action || !action->execute(m_context)) return false;
@@ -48,6 +49,11 @@ void CommandHistory::clear(){
 void CommandHistory::markClean(){ m_cleanPosition = m_position; }
 
 bool CommandHistory::isClean() const{ return m_position == m_cleanPosition; }
+
+void CommandHistory::setLimit(std::size_t limit){
+    m_limit = std::max<std::size_t>(1, limit);
+    while(m_done.size() > m_limit) m_done.pop_front();
+}
 
 void CommandHistory::remember(std::unique_ptr<PCAction> action){
     m_done.push_back(std::move(action));

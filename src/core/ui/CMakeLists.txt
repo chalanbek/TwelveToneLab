@@ -7,6 +7,7 @@ add_library(core_ui STATIC
     ZoomView.h          ZoomView.cpp
     InputOverlay.h      InputOverlay.cpp
     ConfirmOverlay.h    ConfirmOverlay.cpp
+    SettingsOverlay.h   SettingsOverlay.cpp
     HomePage.h          HomePage.cpp
 )
 

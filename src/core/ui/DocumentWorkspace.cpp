@@ -5,6 +5,7 @@
 #include "../../PcCalculator/ui/PCCalcWidget.h"
 #include "../../PcCalculator/ui/ResultsPanel.h"
 #include "PcCalculator/PCMatrixAction.h"
+#include "core/AppSettings.h"
 #include "PdfViewer/ui/PdfPageView.h"
 #include "PdfViewer/ui/PdfPanel.h"
 #include "MidiViewer/ui/MidiPanel.h"
@@ -85,6 +86,11 @@ DocumentWorkspace::DocumentWorkspace(QWidget *parent)
             [this](int index, const PCString &description){
         perform(std::make_unique<EditDescriptionAction>(index, description));
     });
+    applySettings();
+}
+
+void DocumentWorkspace::applySettings(){
+    m_history.setLimit(static_cast<std::size_t>(AppSettings::historyLimit()));
 }
 
 bool DocumentWorkspace::eventFilter(QObject *watched, QEvent *event){

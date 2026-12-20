@@ -36,6 +36,23 @@ ZoomView::ZoomView(QWidget *content, QWidget *parent)
     });
 }
 
+int ZoomView::levelCount(){
+    return static_cast<int>(kZoomFactors.size());
+}
+
+int ZoomView::percentAt(int level){
+    const int index = std::clamp(level, 0, levelCount() - 1);
+    return static_cast<int>(std::lround(kZoomFactors[static_cast<size_t>(index)] * 100.0));
+}
+
+int ZoomView::level() const{
+    return m_level;
+}
+
+void ZoomView::setLevel(int level){
+    setZoomLevel(level);
+}
+
 void ZoomView::zoomIn(){
     setZoomLevel(m_level + 1);
 }

@@ -1,11 +1,11 @@
 #include "RecentFiles.h"
+#include "AppSettings.h"
 
 #include <QDir>
 #include <QSettings>
 
 namespace {
 constexpr const char *kKey = "recentFiles/paths";
-constexpr int kMaxCount = 12;
 
 QStringList load(){
     return QSettings().value(QLatin1String(kKey)).toStringList();
@@ -27,7 +27,7 @@ void add(const QString &path){
     QStringList list = load();
     list.removeAll(clean);
     list.prepend(clean);
-    while(list.size() > kMaxCount) list.removeLast();
+    while(list.size() > AppSettings::recentFilesLimit()) list.removeLast();
     store(list);
 }
 
@@ -39,6 +39,12 @@ void remove(const QString &path){
 
 void clear(){
     store(QStringList());
+}
+
+void trim(){
+    QStringList list = load();
+    while(list.size() > AppSettings::recentFilesLimit()) list.removeLast();
+    store(list);
 }
 
 }

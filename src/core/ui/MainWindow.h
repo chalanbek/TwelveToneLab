@@ -11,6 +11,7 @@ class HelpOverlay;
 class ZoomView;
 class InputOverlay;
 class ConfirmOverlay;
+class SettingsOverlay;
 class HomePage;
 class PCCalcWidget;
 class DocumentWorkspace;
@@ -18,6 +19,7 @@ class QResizeEvent;
 class QKeyEvent;
 class QCloseEvent;
 class QEvent;
+class QTimer;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -57,6 +59,11 @@ private:
     void exportPdf();
     void exportAnalysis();
 
+    void showSettings();
+    void applySettings();
+    void autosave();
+    void saveZoomLevel();
+
     void setLeftPanelVisible(bool visible);
     void setRightPanelVisible(bool visible);
     void setResultsPanelVisible(bool visible);
@@ -84,6 +91,8 @@ private:
     ZoomView      *m_zoomView = nullptr;
     InputOverlay  *m_inputOverlay = nullptr;
     ConfirmOverlay *m_confirmOverlay = nullptr;
+    SettingsOverlay *m_settingsOverlay = nullptr;
+    QTimer        *m_autosaveTimer = nullptr;
     bool           m_closeConfirmed = false;
     bool           m_leftPanelVisible = true;
     bool           m_rightPanelVisible = true;

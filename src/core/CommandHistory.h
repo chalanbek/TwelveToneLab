@@ -16,6 +16,7 @@ public:
     void clear();
     void markClean();
     bool isClean() const;
+    void setLimit(std::size_t limit);
 
 private:
     void remember(std::unique_ptr<PCAction> action);
