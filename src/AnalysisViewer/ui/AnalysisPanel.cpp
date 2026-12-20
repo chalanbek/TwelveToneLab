@@ -5,10 +5,12 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMetaObject>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
+#include <QPointer>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
@@ -20,8 +22,10 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <algorithm>
 #include <functional>
+#include <memory>
 
 namespace {
 constexpr int kPanelSpacing    = 10;
@@ -176,6 +180,48 @@ void prefixLines(QPlainTextEdit *edit, const QString &prefix){
     edit->setFocus();
 }
 
+bool scrollByWheel(QWidget *from, QWheelEvent *event){
+    QScrollArea *area = nullptr;
+    for(QWidget *w = from; w && !area; w = w->parentWidget())
+        area = qobject_cast<QScrollArea *>(w);
+    if(!area) return false;
+    QScrollBar *bar = area->verticalScrollBar();
+    if(bar->maximum() <= bar->minimum()) return false;
+    const int delta = !event->pixelDelta().isNull() ? -event->pixelDelta().y()
+                                                    : -event->angleDelta().y() / 2;
+    if(delta == 0) return false;
+    bar->setValue(bar->value() + delta);
+    return true;
+}
+
+void revealWhenLaidOut(QScrollArea *scroll, QWidget *widget){
+    QPointer<QWidget> target(widget);
+    auto reveal = [scroll, target]{
+        if(!target) return;
+        if(QLayout *layout = scroll->widget()->layout()) layout->activate();
+        scroll->ensureWidgetVisible(target, 0, 12);
+    };
+    reveal();
+    auto connection = std::make_shared<QMetaObject::Connection>();
+    *connection = QObject::connect(scroll->verticalScrollBar(), &QScrollBar::rangeChanged, scroll,
+                                   [scroll, reveal, connection]{
+        QObject::disconnect(*connection);
+        QTimer::singleShot(0, scroll, reveal);
+    });
+    QTimer::singleShot(150, scroll, [connection]{ QObject::disconnect(*connection); });
+}
+
+class ScrollContent : public QWidget {
+public:
+    explicit ScrollContent(QWidget *parent = nullptr) : QWidget(parent){}
+
+protected:
+    void wheelEvent(QWheelEvent *event) override {
+        if(scrollByWheel(this, event)) event->accept();
+        else QWidget::wheelEvent(event);
+    }
+};
+
 class PlainPasteEdit : public QPlainTextEdit {
 public:
     explicit PlainPasteEdit(QWidget *parent = nullptr) : QPlainTextEdit(parent){}
@@ -227,6 +273,11 @@ protected:
     void resizeEvent(QResizeEvent *event) override {
         QFrame::resizeEvent(event);
         placeActions();
+    }
+
+    void wheelEvent(QWheelEvent *event) override {
+        if(scrollByWheel(this, event)) event->accept();
+        else QFrame::wheelEvent(event);
     }
 
     void mousePressEvent(QMouseEvent *event) override {
@@ -367,6 +418,11 @@ public:
     }
 
 protected:
+    void wheelEvent(QWheelEvent *event) override {
+        if(scrollByWheel(this, event)) event->accept();
+        else QWidget::wheelEvent(event);
+    }
+
     void mouseDoubleClickEvent(QMouseEvent *event) override {
         if(event->button() == Qt::LeftButton && onAddText) onAddText(indexAt(event->position().toPoint().y()));
     }
@@ -423,7 +479,7 @@ AnalysisPanel::AnalysisPanel(QWidget *parent)
     auto *paletteOuter = new QVBoxLayout(paletteSurface);
     paletteOuter->setContentsMargins(kSurfaceMargin, kSurfaceMargin, kSurfaceMargin, kSurfaceMargin);
     QScrollArea *paletteScroll = makeScroll(paletteSurface);
-    auto *container = new QWidget;
+    auto *container = new ScrollContent;
     container->setObjectName(QStringLiteral("analysisContainer"));
     auto *paletteLayout = new QVBoxLayout(container);
     paletteLayout->setContentsMargins(6, 6, 6, 6);
@@ -820,7 +876,7 @@ QWidget *AnalysisPanel::buildEditor(int id){
         QTimer::singleShot(0, edit, [this, edit, box]{
             edit->setFocus();
             edit->moveCursor(QTextCursor::End);
-            m_canvasScroll->ensureWidgetVisible(box);
+            revealWhenLaidOut(m_canvasScroll, box);
         });
     }
     Q_UNUSED(id)
