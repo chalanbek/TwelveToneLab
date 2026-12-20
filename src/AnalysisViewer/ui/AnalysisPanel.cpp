@@ -5,6 +5,7 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
@@ -174,6 +175,23 @@ void prefixLines(QPlainTextEdit *edit, const QString &prefix){
     cursor.endEditBlock();
     edit->setFocus();
 }
+
+class PlainPasteEdit : public QPlainTextEdit {
+public:
+    explicit PlainPasteEdit(QWidget *parent = nullptr) : QPlainTextEdit(parent){}
+
+protected:
+    bool canInsertFromMimeData(const QMimeData *source) const override {
+        return source && source->hasText();
+    }
+
+    void insertFromMimeData(const QMimeData *source) override {
+        if(!source || !source->hasText()) return;
+        const QString text = source->text();
+        if(text.isEmpty()) return;
+        insertPlainText(text);
+    }
+};
 
 class BlockCard : public QFrame {
 public:
@@ -745,7 +763,7 @@ QWidget *AnalysisPanel::buildEditor(int id){
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);
 
-    auto *edit = new QPlainTextEdit(box);
+    auto *edit = new PlainPasteEdit(box);
     edit->setPlainText(m_draft);
     edit->setMinimumHeight(kEditorMinHeight);
     edit->setTabChangesFocus(true);
