@@ -709,22 +709,33 @@ QWidget *AnalysisPanel::buildResultCard(const PCResult &result, bool onCanvas, i
     auto *prime = makeLabel(QString::fromStdString(result.getPrimeForm()), "detailLabel", card);
     auto *vector = makeLabel(QString::fromStdString(result.getVector()), "detailLabel", card);
 
-    for(QLabel *label : {normal, forte, prime, vector}) ignoreWidth(label);
-
-    layout->addWidget(normal);
     if(onCanvas){
-        auto *row = new QHBoxLayout;
-        row->setContentsMargins(0, 0, 0, 0);
-        row->addWidget(forte);
-        row->addStretch(1);
-        row->addWidget(prime);
-        layout->addLayout(row);
+        layout->setContentsMargins(kCardMargin, 8, kCardMargin, 8);
+        prime->setText(tr("Простая форма: %1").arg(prime->text()));
+        vector->setText(tr("Вектор: %1").arg(vector->text()));
+        for(QLabel *label : {forte, prime, vector}) label->setWordWrap(false);
+        for(QLabel *label : {normal, prime}) ignoreWidth(label);
+
+        auto *top = new QHBoxLayout;
+        top->setContentsMargins(0, 0, 0, 0);
+        top->addWidget(normal, 1);
+        top->addWidget(forte);
+
+        auto *bottom = new QHBoxLayout;
+        bottom->setContentsMargins(0, 0, 0, 0);
+        bottom->addWidget(prime, 1);
+        bottom->addWidget(vector);
+
+        layout->addLayout(top);
+        layout->addLayout(bottom);
     }
     else{
+        for(QLabel *label : {normal, forte, prime, vector}) ignoreWidth(label);
+        layout->addWidget(normal);
         layout->addWidget(forte);
         layout->addWidget(prime);
+        layout->addWidget(vector);
     }
-    layout->addWidget(vector);
 
     if(onCanvas && !result.getDesription().empty()){
         auto *description = makeLabel(QString::fromStdString(result.getDesription()), "descriptionLabel", card);
