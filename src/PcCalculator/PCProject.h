@@ -5,7 +5,7 @@
 #include "PCSnapshot.h"
 
 namespace PCProject{
-    constexpr std::uint32_t kFormatVersion = 1;
+    constexpr std::uint32_t kFormatVersion = 2;
     enum class Error{
         None,
         NotProject,

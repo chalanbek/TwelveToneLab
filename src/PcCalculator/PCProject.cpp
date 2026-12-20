@@ -14,6 +14,8 @@ constexpr int kMinLineWidth = 1;
 constexpr int kMaxLineWidth = 20;
 constexpr int kMinFontSize  = 6;
 constexpr int kMaxFontSize  = 72;
+constexpr std::uint32_t kMatrixItemsVersion = 2;
+constexpr std::uint8_t kMatrixItemType = 2;
 
 std::uint32_t crc32(const std::uint8_t *data, std::size_t size){
     static const std::array<std::uint32_t, 256> table = []{
@@ -37,6 +39,16 @@ PCString baseName(const PCString &path){
 
 bool validSetType(int value){
     return value == -1 || (value >= 3 && value <= 9);
+}
+
+bool validMatrixItem(const AnalysisItem &item){
+    if(item.matrixType < static_cast<int>(PCCalc::PCMT) || item.matrixType > static_cast<int>(PCCalc::PCMIyInv))
+        return false;
+    if(item.pcs.size() < 3 || item.pcs.size() > 9) return false;
+    std::set<int> seen;
+    for(int pc : item.pcs)
+        if(pc < 0 || pc > 11 || !seen.insert(pc).second) return false;
+    return true;
 }
 
 class Writer{
@@ -233,12 +245,16 @@ void writePayload(Writer &w, const PCSnapshot &s){
     }
     w.count(s.analysis.canvas.size());
     for(const AnalysisItem &item : s.analysis.canvas){
-        w.u8(item.type == AnalysisItem::Type::Text ? 1 : 0);
+        w.u8(static_cast<std::uint8_t>(item.type));
         w.i32(item.refId);
+        if(item.type == AnalysisItem::Type::Matrix){
+            w.i32(item.matrixType);
+            w.ints(item.pcs);
+        }
     }
 }
 
-bool readPayload(Reader &r, PCSnapshot &s){
+bool readPayload(Reader &r, PCSnapshot &s, std::uint32_t version){
     s.set = r.ints();
     s.userSetInput = r.str();
     s.userForteNumberInput = r.str();
@@ -326,14 +342,20 @@ bool readPayload(Reader &r, PCSnapshot &s){
     }
     s.analysis.nextTextId = std::max({s.analysis.nextTextId, maxTextId + 1, 1});
 
+    const std::uint8_t maxItemType = version >= kMatrixItemsVersion ? kMatrixItemType : 1;
     const std::uint32_t canvasCount = r.count(5);
     for(std::uint32_t i = 0; i < canvasCount && r.ok(); ++i){
         const std::uint8_t type = r.u8();
         AnalysisItem item;
         item.refId = r.i32();
-        if(!r.ok() || type > 1) return false;
-        item.type = type == 1 ? AnalysisItem::Type::Text : AnalysisItem::Type::Result;
-        s.analysis.canvas.push_back(item);
+        if(!r.ok() || type > maxItemType) return false;
+        item.type = static_cast<AnalysisItem::Type>(type);
+        if(type == kMatrixItemType){
+            item.matrixType = r.i32();
+            item.pcs = r.ints();
+            if(!r.ok() || !validMatrixItem(item)) return false;
+        }
+        s.analysis.canvas.push_back(std::move(item));
     }
     return r.ok();
 }
@@ -374,7 +396,7 @@ std::optional<PCSnapshot> parse(const PCBytes &data, Error *error){
     Reader header(data.data() + sizeof(kMagic), kHeaderSize - sizeof(kMagic));
     const std::uint32_t version = header.u32();
     const std::uint64_t payloadSize = header.u64();
-    if(version != kFormatVersion) return fail(Error::UnsupportedVersion);
+    if(version < 1 || version > kFormatVersion) return fail(Error::UnsupportedVersion);
     if(payloadSize != data.size() - kHeaderSize - kFooterSize) return fail(Error::Corrupted);
 
     const std::uint8_t *payload = data.data() + kHeaderSize;
@@ -383,7 +405,7 @@ std::optional<PCSnapshot> parse(const PCBytes &data, Error *error){
 
     Reader reader(payload, static_cast<std::size_t>(payloadSize));
     PCSnapshot snapshot;
-    if(!readPayload(reader, snapshot) || reader.left() != 0) return fail(Error::Corrupted);
+    if(!readPayload(reader, snapshot, version) || reader.left() != 0) return fail(Error::Corrupted);
     return snapshot;
 }
 

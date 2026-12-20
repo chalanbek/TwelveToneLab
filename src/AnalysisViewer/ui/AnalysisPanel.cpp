@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QEnterEvent>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMetaObject>
@@ -25,6 +26,7 @@
 #include <QWheelEvent>
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <memory>
 
 namespace {
@@ -51,6 +53,10 @@ QLabel#canvasNormalFormLabel { font-size: 13pt; }
 QLabel#forteLabel { color: #6c8cff; font-weight: 600; font-size: 9pt; }
 QLabel#detailLabel { color: #8b93a1; font-size: 9pt; }
 QLabel#descriptionLabel { color: #c9ced8; }
+QLabel#analysisError { color: #ff7b7b; }
+QLabel#matrixCaption { color: #8b93a1; font-weight: 600; }
+QLabel#matrixCell { color: #e6e8ec; }
+QLabel#matrixToggle { color: #8b93a1; }
 QScrollArea { background: transparent; border: none; }
 QWidget#analysisContainer { background: transparent; }
 QFrame#analysisSurface { background-color: #14161b; border: 1px solid #2a2e38; border-radius: 12px; }
@@ -138,9 +144,12 @@ QString makeSignature(const AnalysisState &state, const std::vector<PCResult> &r
         s += QLatin1Char('T') + QString::number(block.id) + QLatin1Char('|');
         field(block.text);
     }
-    for(const AnalysisItem &item : state.canvas)
+    for(const AnalysisItem &item : state.canvas){
         s += QLatin1Char('C') + QString::number(static_cast<int>(item.type)) + QLatin1Char(':')
-           + QString::number(item.refId) + QLatin1Char('|');
+           + QString::number(item.refId) + QLatin1Char(':') + QString::number(item.matrixType);
+        for(int pc : item.pcs) s += QLatin1Char(',') + QString::number(pc);
+        s += QLatin1Char('|');
+    }
     for(const PCResult &result : results){
         s += QLatin1Char('R') + QString::number(result.getId()) + QLatin1Char('|');
         field(result.getNormalForm());
@@ -178,6 +187,41 @@ void prefixLines(QPlainTextEdit *edit, const QString &prefix){
     }
     cursor.endEditBlock();
     edit->setFocus();
+}
+
+QString matrixTypeName(int type){
+    if(type < 0 || type > 3) return QString();
+    return QString::fromUtf8(PCCalc::mTypesNames[type + 1]);
+}
+
+QWidget *makeMatrixGrid(const PCMatrix &matrix, QWidget *parent){
+    auto *grid = new QWidget(parent);
+    grid->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto *layout = new QGridLayout(grid);
+    layout->setContentsMargins(0, 4, 0, 0);
+    layout->setHorizontalSpacing(14);
+    layout->setVerticalSpacing(3);
+
+    auto cell = [grid](int value, const char *name){
+        auto *label = new QLabel(QString::number(value), grid);
+        label->setObjectName(QLatin1String(name));
+        label->setAlignment(Qt::AlignCenter);
+        label->setMinimumWidth(18);
+        label->setAttribute(Qt::WA_TransparentForMouseEvents);
+        return label;
+    };
+
+    const int n = static_cast<int>(matrix.size());
+    const PCPitches &x = matrix.getX();
+    const PCPitches &y = matrix.getY();
+    const PCMatrixData &data = matrix.getMatrixData();
+    for(int i = 0; i < n; ++i){
+        layout->addWidget(cell(x[i], "matrixCaption"), 0, i + 1);
+        layout->addWidget(cell(y[i], "matrixCaption"), i + 1, 0);
+        for(int j = 0; j < n; ++j)
+            layout->addWidget(cell(data[static_cast<size_t>(i)][static_cast<size_t>(j)], "matrixCell"), i + 1, j + 1);
+    }
+    return grid;
 }
 
 bool scrollByWheel(QWidget *from, QWheelEvent *event){
@@ -367,6 +411,7 @@ void attachCardActions(BlockCard *card, const std::vector<ActionDef> &defs){
 class AnalysisCanvas : public QWidget {
 public:
     std::function<void(int)> onAddText;
+    std::function<void(int)> onAddMatrix;
 
     explicit AnalysisCanvas(QWidget *parent = nullptr) : QWidget(parent){
         setObjectName(QStringLiteral("analysisContainer"));
@@ -379,11 +424,23 @@ public:
         m_addButton = new QPushButton(tr("＋ Добавить текст"), this);
         m_addButton->setProperty("secondary", true);
         m_addButton->setCursor(Qt::PointingHandCursor);
+        m_addMatrixButton = new QPushButton(tr("＋ Добавить матрицу"), this);
+        m_addMatrixButton->setProperty("secondary", true);
+        m_addMatrixButton->setCursor(Qt::PointingHandCursor);
+        auto *buttons = new QHBoxLayout;
+        buttons->setContentsMargins(0, 0, 0, 0);
+        buttons->setSpacing(8);
+        buttons->addWidget(m_addButton);
+        buttons->addWidget(m_addMatrixButton);
+        buttons->addStretch(1);
         m_layout->addWidget(m_hint);
-        m_layout->addWidget(m_addButton, 0, Qt::AlignLeft);
+        m_layout->addLayout(buttons);
         m_layout->addStretch(1);
         connect(m_addButton, &QPushButton::clicked, this, [this]{
             if(onAddText) onAddText(cardCount());
+        });
+        connect(m_addMatrixButton, &QPushButton::clicked, this, [this]{
+            if(onAddMatrix) onAddMatrix(cardCount());
         });
     }
 
@@ -445,6 +502,7 @@ private:
     QVBoxLayout *m_layout = nullptr;
     QLabel *m_hint = nullptr;
     QPushButton *m_addButton = nullptr;
+    QPushButton *m_addMatrixButton = nullptr;
     std::vector<QWidget *> m_cards;
     int m_dropIndex = -1;
 };
@@ -462,6 +520,15 @@ AnalysisPanel::AnalysisPanel(QWidget *parent)
     canvasSurface->setObjectName(QStringLiteral("analysisSurface"));
     auto *canvasLayout = new QVBoxLayout(canvasSurface);
     canvasLayout->setContentsMargins(kSurfaceMargin, kSurfaceMargin, kSurfaceMargin, kSurfaceMargin);
+    m_messageLabel = new QLabel(canvasSurface);
+    m_messageLabel->setObjectName(QStringLiteral("analysisError"));
+    m_messageLabel->setWordWrap(true);
+    m_messageLabel->hide();
+    canvasLayout->addWidget(m_messageLabel);
+    m_messageTimer = new QTimer(this);
+    m_messageTimer->setSingleShot(true);
+    m_messageTimer->setInterval(4000);
+    connect(m_messageTimer, &QTimer::timeout, m_messageLabel, &QWidget::hide);
     QScrollArea *canvasScroll = makeScroll(canvasSurface);
     m_canvasSurface = canvasSurface;
     m_canvasScroll = canvasScroll;
@@ -470,6 +537,7 @@ AnalysisPanel::AnalysisPanel(QWidget *parent)
     m_canvas->setAutoFillBackground(false);
     canvasLayout->addWidget(canvasScroll);
     m_canvas->onAddText = [this](int index){ addTextOnCanvas(index); };
+    m_canvas->onAddMatrix = [this](int index){ addMatrixOnCanvas(index); };
 
     auto *paletteSurface = new QFrame(this);
     paletteSurface->setObjectName(QStringLiteral("analysisSurface"));
@@ -507,6 +575,16 @@ AnalysisPanel::AnalysisPanel(QWidget *parent)
     m_textsLayout = new QVBoxLayout;
     m_textsLayout->setSpacing(8);
     paletteLayout->addLayout(m_textsLayout);
+
+    auto *matrixTitle = new QLabel(tr("Матрица"), container);
+    matrixTitle->setObjectName(QStringLiteral("analysisSection"));
+    auto *addMatrix = new QPushButton(tr("＋ из калькулятора"), container);
+    addMatrix->setProperty("secondary", true);
+    addMatrix->setCursor(Qt::PointingHandCursor);
+    addMatrix->setToolTip(tr("Добавить на полотно матрицу текущего ряда"));
+    paletteLayout->addSpacing(6);
+    paletteLayout->addWidget(matrixTitle);
+    paletteLayout->addWidget(addMatrix, 0, Qt::AlignLeft);
     paletteLayout->addStretch(1);
 
     paletteScroll->setWidget(container);
@@ -519,6 +597,9 @@ AnalysisPanel::AnalysisPanel(QWidget *parent)
     connect(addText, &QPushButton::clicked, this, [this]{
         addTextOnCanvas(static_cast<int>(m_state.canvas.size()));
     });
+    connect(addMatrix, &QPushButton::clicked, this, [this]{
+        addMatrixOnCanvas(static_cast<int>(m_state.canvas.size()));
+    });
 
     rebuild();
 }
@@ -526,14 +607,28 @@ AnalysisPanel::AnalysisPanel(QWidget *parent)
 void AnalysisPanel::setData(const AnalysisState &state, const std::vector<PCResult> &results){
     const int pending = m_pendingTextId;
     const int pendingCanvas = m_pendingCanvasIndex;
+    const int pendingMatrix = m_pendingMatrixIndex;
     m_pendingTextId = -1;
     m_pendingCanvasIndex = -1;
+    m_pendingMatrixIndex = -1;
 
     const QString signature = makeSignature(state, results);
     if(signature == m_signature) return;
+    const bool grew = state.canvas.size() == m_state.canvas.size() + 1;
     m_signature = signature;
     m_state = state;
     m_results = results;
+
+    std::set<int> alive;
+    for(const AnalysisItem &item : m_state.canvas)
+        if(item.type == AnalysisItem::Type::Matrix) alive.insert(item.refId);
+    for(auto it = m_expandedMatrices.begin(); it != m_expandedMatrices.end();)
+        it = alive.count(*it) ? std::next(it) : m_expandedMatrices.erase(it);
+
+    m_revealCanvasIndex = -1;
+    if(grew && pendingMatrix >= 0 && pendingMatrix < static_cast<int>(m_state.canvas.size())
+       && m_state.canvas[static_cast<size_t>(pendingMatrix)].type == AnalysisItem::Type::Matrix)
+        m_revealCanvasIndex = pendingMatrix;
 
     if(pending >= 0 && findText(pending)){
         m_editId = pending;
@@ -585,6 +680,7 @@ void AnalysisPanel::rebuildPalette(){
 
 void AnalysisPanel::rebuildCanvas(){
     m_canvas->clearCards();
+    QWidget *revealCard = nullptr;
     for(size_t i = 0; i < m_state.canvas.size(); ++i){
         const AnalysisItem &item = m_state.canvas[i];
         const int index = static_cast<int>(i);
@@ -592,14 +688,85 @@ void AnalysisPanel::rebuildCanvas(){
         if(item.type == AnalysisItem::Type::Result){
             if(const PCResult *result = findResult(item.refId)) card = buildResultCard(*result, true, index);
         }
+        else if(item.type == AnalysisItem::Type::Matrix)
+            card = buildMatrixCard(item, index);
         else if(const AnalysisTextBlock *block = findText(item.refId))
             card = buildTextCard(*block, true, index);
         if(!card) card = buildMissingCard(item, index);
         m_canvas->addCard(card);
+        if(index == m_revealCanvasIndex) revealCard = card;
     }
     if(m_editId >= 0 && m_editCanvasIndex < 0)
         if(const AnalysisTextBlock *block = findText(m_editId))
             m_canvas->addCard(buildTextCard(*block, true, -1));
+    if(revealCard){
+        m_revealCanvasIndex = -1;
+        revealWhenLaidOut(m_canvasScroll, revealCard);
+    }
+}
+
+void AnalysisPanel::showMessage(const QString &text){
+    m_messageLabel->setText(text);
+    m_messageLabel->show();
+    m_messageTimer->start();
+}
+
+void AnalysisPanel::addMatrixOnCanvas(int index){
+    m_pendingMatrixIndex = std::clamp(index, 0, static_cast<int>(m_state.canvas.size()));
+    emit addMatrixRequested(m_pendingMatrixIndex);
+}
+
+void AnalysisPanel::toggleMatrix(int id){
+    if(m_expandedMatrices.erase(id) == 0) m_expandedMatrices.insert(id);
+    const int scroll = m_canvasScroll->verticalScrollBar()->value();
+    rebuildCanvas();
+    auto restore = [this, scroll]{ m_canvasScroll->verticalScrollBar()->setValue(scroll); };
+    QTimer::singleShot(0, this, restore);
+    QTimer::singleShot(50, this, restore);
+}
+
+QWidget *AnalysisPanel::buildMatrixCard(const AnalysisItem &item, int canvasIndex){
+    auto *card = new BlockCard;
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(kCardMargin, 8, kCardMargin, 8);
+    layout->setSpacing(2);
+
+    const int id = item.refId;
+    const bool expanded = m_expandedMatrices.count(id) > 0;
+    PCPitches pitches(item.pcs);
+    const PCPitches normalForm = pitches.normalize();
+
+    auto *normal = makeLabel(QString::fromStdString(normalForm.toString()), "canvasNormalFormLabel", card);
+    ignoreWidth(normal);
+    auto *indicator = makeLabel(expanded ? QStringLiteral("\u25BE") : QStringLiteral("\u25B8"), "matrixToggle", card);
+    indicator->setWordWrap(false);
+    auto *top = new QHBoxLayout;
+    top->setContentsMargins(0, 0, 0, 0);
+    top->addWidget(normal, 1);
+    top->addWidget(indicator);
+    layout->addLayout(top);
+
+    auto *type = makeLabel(matrixTypeName(item.matrixType), "detailLabel", card);
+    ignoreWidth(type);
+    layout->addWidget(type);
+
+    if(expanded){
+        PCMatrix matrix;
+        matrix.setType(static_cast<PCCalc::MatrixType>(item.matrixType));
+        matrix.calculate(pitches);
+        if(matrix.size() > 0){
+            layout->addSpacing(4);
+            layout->addWidget(makeMatrixGrid(matrix, card), 0, Qt::AlignLeft);
+        }
+    }
+
+    const auto toggle = [this, id]{ toggleMatrix(id); };
+    card->onActivate = toggle;
+    attachDrag(card, true, AnalysisItem(), canvasIndex);
+    attachCardActions(card, {
+        {expanded ? "\u25B4" : "\u25BE", expanded ? tr("Свернуть") : tr("Развернуть"), toggle, false},
+        {"\u2715", tr("Убрать с полотна"), [this, canvasIndex]{ emit removeItemRequested(canvasIndex); }, true}});
+    return card;
 }
 
 void AnalysisPanel::addTextOnCanvas(int index){

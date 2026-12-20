@@ -4,6 +4,7 @@
 #include "MainLeftBlock.h"
 #include "../../PcCalculator/ui/PCCalcWidget.h"
 #include "../../PcCalculator/ui/ResultsPanel.h"
+#include "PcCalculator/PCMatrixAction.h"
 #include "PdfViewer/ui/PdfPageView.h"
 #include "PdfViewer/ui/PdfPanel.h"
 #include "MidiViewer/ui/MidiPanel.h"
@@ -211,6 +212,17 @@ void DocumentWorkspace::connectAnalysisPanel(){
     });
     connect(panel, &AnalysisPanel::addTextOnCanvasRequested, this, [this](int index){
         perform(std::make_unique<AddTextToCanvasAction>(PCString(), index));
+    });
+    connect(panel, &AnalysisPanel::addMatrixRequested, this, [this, panel](int index){
+        if(m_context.getMatrixType() == PCCalc::PCMUndefined){
+            panel->showMessage(tr("Сначала выберите тип матрицы в калькуляторе"));
+            return;
+        }
+        if(!AddMatrixToCanvasAction::canCreate(m_context)){
+            panel->showMessage(tr("Сначала задайте ряд из 3–9 звуков в калькуляторе"));
+            return;
+        }
+        perform(std::make_unique<AddMatrixToCanvasAction>(index));
     });
     connect(panel, &AnalysisPanel::deleteTextRequested, this, [this](int id){
         perform(std::make_unique<DeleteTextBlockAction>(id));

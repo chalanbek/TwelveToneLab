@@ -1,4 +1,5 @@
 #include "AnalysisExporter.h"
+#include "PcCalculator/PCMatrix.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QColor>
@@ -6,6 +7,7 @@
 #include <QDate>
 #include <QFont>
 #include <QGuiApplication>
+#include <QList>
 #include <QLocale>
 #include <QMarginsF>
 #include <QPageSize>
@@ -36,11 +38,15 @@ constexpr qreal  kFooterHeight = 6.0;
 constexpr qreal  kFooterPt     = 8.0;
 constexpr qreal  kGapMargin    = 22.0;
 constexpr qreal  kGapFontPt    = 1.0;
+constexpr qreal  kMatrixCellMm = 9.0;
+constexpr qreal  kMatrixGridMm = 0.4;
+constexpr qreal  kMatrixPadMm  = 1.3;
 
 const QColor kAccent(0x3b, 0x5b, 0xdb);
 const QColor kMuted(0x6b, 0x72, 0x80);
 const QColor kCardFill(0xf3, 0xf5, 0xfb);
 const QColor kCardText(0x37, 0x41, 0x51);
+const QColor kGridLine(0xd5, 0xdb, 0xef);
 
 qreal dots(qreal mm){
     return mm * kResolution / kMmPerInch;
@@ -70,6 +76,11 @@ const AnalysisTextBlock *findText(const AnalysisState &state, int id){
     return nullptr;
 }
 
+QString matrixTypeName(int type){
+    if(type < 0 || type > 3) return QString();
+    return QString::fromUtf8(PCCalc::mTypesNames[type + 1]);
+}
+
 QTextCharFormat charFormat(qreal pointSize = 0.0, bool bold = false, const QColor &color = QColor()){
     QTextCharFormat format;
     if(pointSize > 0.0) format.setFontPointSize(pointSize);
@@ -92,7 +103,7 @@ void insertGap(QTextCursor &cursor){
     cursor.insertBlock(blockFormat(), small);
 }
 
-QTextTable *insertCard(QTextCursor &cursor, const PCResult &result){
+QTextTable *insertCardTable(QTextCursor &cursor){
     insertGap(cursor);
 
     QTextTableFormat tableFormat;
@@ -112,6 +123,12 @@ QTextTable *insertCard(QTextCursor &cursor, const PCResult &result){
     cellFormat.setLeftBorderStyle(QTextFrameFormat::BorderStyle_Solid);
     cellFormat.setLeftBorderBrush(QBrush(kAccent));
     cell.setFormat(cellFormat);
+    return table;
+}
+
+QTextTable *insertCard(QTextCursor &cursor, const PCResult &result){
+    QTextTable *table = insertCardTable(cursor);
+    QTextTableCell cell = table->cellAt(0, 0);
 
     QTextCursor c = cell.firstCursorPosition();
     c.setBlockFormat(blockFormat());
@@ -138,6 +155,74 @@ QTextTable *insertCard(QTextCursor &cursor, const PCResult &result){
     return table;
 }
 
+QTextTable *insertMatrixCard(QTextCursor &cursor, const AnalysisItem &item){
+    QTextTable *table = insertCardTable(cursor);
+    QTextTableCell cell = table->cellAt(0, 0);
+
+    PCPitches pitches(item.pcs);
+    const PCPitches normalForm = pitches.normalize();
+
+    QTextCursor c = cell.firstCursorPosition();
+    c.setBlockFormat(blockFormat());
+    c.insertText(text("Тип матрицы"), charFormat(8.0, false, kMuted));
+
+    c.insertBlock(blockFormat(0.0, 6.0), QTextCharFormat());
+    c.insertText(matrixTypeName(item.matrixType), charFormat(12.0, true));
+
+    c.insertBlock(blockFormat(0.0, 6.0), QTextCharFormat());
+    c.insertText(text("Нормальная форма") + QStringLiteral("  "), charFormat(9.0, false, kMuted));
+    c.insertText(QString::fromStdString(normalForm.toString()), charFormat(11.0, true));
+
+    PCMatrix matrix;
+    matrix.setType(static_cast<PCCalc::MatrixType>(item.matrixType));
+    matrix.calculate(pitches);
+    const int n = static_cast<int>(matrix.size());
+    if(n == 0) return table;
+
+    c.insertBlock(blockFormat(), QTextCharFormat());
+
+    QTextTableFormat gridFormat;
+    gridFormat.setBorder(0);
+    gridFormat.setBorderStyle(QTextFrameFormat::BorderStyle_None);
+    gridFormat.setCellPadding(layoutPx(kMatrixPadMm));
+    gridFormat.setCellSpacing(layoutPx(kMatrixGridMm));
+    gridFormat.setMargin(0);
+    gridFormat.setBackground(QBrush(kGridLine));
+    QList<QTextLength> columns;
+    for(int i = 0; i <= n; ++i)
+        columns.append(QTextLength(QTextLength::FixedLength, layoutPx(kMatrixCellMm)));
+    gridFormat.setColumnWidthConstraints(columns);
+    QTextTable *grid = c.insertTable(n + 1, n + 1, gridFormat);
+
+    const PCPitches &x = matrix.getX();
+    const PCPitches &y = matrix.getY();
+    const PCMatrixData &data = matrix.getMatrixData();
+    for(int row = 0; row <= n; ++row){
+        for(int column = 0; column <= n; ++column){
+            QTextTableCell gridCell = grid->cellAt(row, column);
+            const bool caption = row == 0 || column == 0;
+            QTextTableCellFormat gridCellFormat = gridCell.format().toTableCellFormat();
+            gridCellFormat.setBackground(caption ? kCardFill : QColor(Qt::white));
+            gridCell.setFormat(gridCellFormat);
+
+            QTextCursor cellCursor = gridCell.firstCursorPosition();
+            QTextBlockFormat centered = blockFormat();
+            centered.setAlignment(Qt::AlignCenter);
+            cellCursor.setBlockFormat(centered);
+            if(row == 0 && column == 0) continue;
+            if(row == 0)
+                cellCursor.insertText(QString::number(x[column - 1]), charFormat(10.0, true, kAccent));
+            else if(column == 0)
+                cellCursor.insertText(QString::number(y[row - 1]), charFormat(10.0, true, kAccent));
+            else
+                cellCursor.insertText(
+                    QString::number(data[static_cast<size_t>(row - 1)][static_cast<size_t>(column - 1)]),
+                    charFormat(10.0));
+        }
+    }
+    return table;
+}
+
 void insertMarkdown(QTextCursor &cursor, const QString &markdown, const QFont &font){
     insertGap(cursor);
     QTextDocument source;
@@ -151,6 +236,7 @@ namespace AnalysisExporter {
 
 bool hasContent(const AnalysisState &state, const std::vector<PCResult> &results){
     for(const AnalysisItem &item : state.canvas){
+        if(item.type == AnalysisItem::Type::Matrix) return true;
         if(item.type == AnalysisItem::Type::Result ? findResult(results, item.refId) != nullptr
                                                    : findText(state, item.refId) != nullptr)
             return true;
@@ -211,6 +297,8 @@ Status exportPdf(const AnalysisState &state, const std::vector<PCResult> &result
             if(const PCResult *result = findResult(results, item.refId))
                 cards.push_back(insertCard(cursor, *result));
         }
+        else if(item.type == AnalysisItem::Type::Matrix)
+            cards.push_back(insertMatrixCard(cursor, item));
         else if(const AnalysisTextBlock *block = findText(state, item.refId)){
             if(!block->text.empty())
                 insertMarkdown(cursor, QString::fromStdString(block->text), bodyFont);
